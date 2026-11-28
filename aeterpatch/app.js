@@ -227,8 +227,8 @@
       defaults: () => ({
         pattern: 'chill',
         bpm: 78,
-        toneNorm: 0.58,
-        level: 0.65,
+        toneNorm: 0.78,
+        level: 0.80,
         kickOn: true,
         percOn: true,
         hatOn: true,
@@ -276,7 +276,7 @@
 
   const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
   const normToCutoff = (norm) => 60 * Math.pow(200, Math.max(0, Math.min(1, norm)));
-  const normToRhythmTone = (norm) => 350 * Math.pow(24, Math.max(0, Math.min(1, norm)));
+  const normToRhythmTone = (norm) => 500 * Math.pow(32, Math.max(0, Math.min(1, norm)));
   const formatFreq = (hz) => (hz >= 1000 ? `${(hz / 1000).toFixed(2)} kHz` : `${Math.round(hz)} Hz`);
   const formatPct = (v) => `${Math.round(v * 100)}%`;
 
@@ -425,67 +425,81 @@
     const p = mod.params;
     const pat = RHYTHM_PATTERNS[p.pattern] || RHYTHM_PATTERNS.chill;
 
-    // 1. Soft Kick（丸みのあるディープ・サインキック）
+    // 1. Soft Kick（PCスピーカーでもしっかり抜ける丸みのあるパンチキック）
     if (p.kickOn && pat.kick[stepIdx]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(118, time);
-      osc.frequency.exponentialRampToValueAtTime(42, time + 0.11);
+      osc.frequency.setValueAtTime(150, time);
+      osc.frequency.exponentialRampToValueAtTime(52, time + 0.095);
 
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.linearRampToValueAtTime(0.55, time + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.28);
+      gain.gain.linearRampToValueAtTime(0.95, time + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.30);
 
       osc.connect(gain);
       gain.connect(a.bus);
       osc.start(time);
-      osc.stop(time + 0.3);
+      osc.stop(time + 0.32);
+
+      // アタックの輪郭を出す短い中低域ボディ
+      const punch = ctx.createOscillator();
+      const punchGain = ctx.createGain();
+      punch.type = 'triangle';
+      punch.frequency.setValueAtTime(220, time);
+      punch.frequency.exponentialRampToValueAtTime(95, time + 0.035);
+      punchGain.gain.setValueAtTime(0.0001, time);
+      punchGain.gain.linearRampToValueAtTime(0.28, time + 0.002);
+      punchGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+      punch.connect(punchGain);
+      punchGain.connect(a.bus);
+      punch.start(time);
+      punch.stop(time + 0.055);
     }
 
-    // 2. Soft Wood Rim / Perc（控えめな有機的リムクリック）
+    // 2. Soft Wood Rim / Perc（輪郭のはっきりした有機的リムクリック）
     if (p.percOn && pat.perc[stepIdx]) {
       const osc = ctx.createOscillator();
       const bp = ctx.createBiquadFilter();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(760, time);
-      osc.frequency.exponentialRampToValueAtTime(420, time + 0.045);
+      osc.frequency.setValueAtTime(860, time);
+      osc.frequency.exponentialRampToValueAtTime(480, time + 0.05);
 
       bp.type = 'bandpass';
-      bp.frequency.value = 950;
-      bp.Q.value = 2.4;
+      bp.frequency.value = 1100;
+      bp.Q.value = 1.4;
 
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.linearRampToValueAtTime(0.24, time + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
+      gain.gain.linearRampToValueAtTime(0.65, time + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
 
       osc.connect(bp);
       bp.connect(gain);
       gain.connect(a.bus);
       osc.start(time);
-      osc.stop(time + 0.09);
+      osc.stop(time + 0.11);
     }
 
-    // 3. Air Hat / Brush（繊細なハイパス・ブラシハット）
+    // 3. Air Hat / Brush（ドローンの上でも明瞭に聴こえるブラシハット）
     if (p.hatOn && pat.hat[stepIdx]) {
       const src = ctx.createBufferSource();
       src.buffer = getNoiseBuffer(ctx);
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 6200;
+      hp.frequency.value = 4200;
 
       const gain = ctx.createGain();
-      const accent = stepIdx % 2 === 0 ? 0.12 : 0.075;
+      const accent = stepIdx % 2 === 0 ? 0.38 : 0.24;
       gain.gain.setValueAtTime(0.0001, time);
-      gain.gain.linearRampToValueAtTime(accent, time + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+      gain.gain.linearRampToValueAtTime(accent, time + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.068);
 
       src.connect(hp);
       hp.connect(gain);
       gain.connect(a.bus);
       src.start(time);
-      src.stop(time + 0.07);
+      src.stop(time + 0.08);
     }
 
     // ステップLEDの点灯タイミングを音声発音時刻に同期
@@ -969,7 +983,7 @@
       toneFilter.Q.value = 0.7;
 
       const levelGain = ctx.createGain();
-      levelGain.gain.value = p.level;
+      levelGain.gain.value = p.level * 1.45;
 
       const out = ctx.createGain();
       out.gain.value = mod.bypassed ? 0 : 1;
@@ -1131,7 +1145,7 @@
       if (key === 'depth' && !mod.bypassed) rampParam(a.depthGain.gain, p.depth, 0.03);
     } else if (mod.type === 'rhythm') {
       if (key === 'toneNorm') rampParam(a.toneFilter.frequency, normToRhythmTone(p.toneNorm), 0.03);
-      if (key === 'level') rampParam(a.levelGain.gain, p.level, 0.03);
+      if (key === 'level') rampParam(a.levelGain.gain, p.level * 1.45, 0.03);
       if (key === 'bpm') setMasterBpm(p.bpm, mod.id);
     }
   }
@@ -2008,8 +2022,9 @@
     } else if (mod.type === 'master') {
       const canvas = document.createElement('canvas');
       canvas.className = 'scope-canvas';
-      canvas.width = 220;
-      canvas.height = 54;
+      // 4倍拡大・高精細オシロスコープ表示用の内部解像度（Retina対応）
+      canvas.width = 1312;
+      canvas.height = 660;
       state.scopeCanvas = canvas;
       body.appendChild(canvas);
 
@@ -2380,11 +2395,13 @@
   }
 
   function expandStageIfNeeded() {
-    let maxX = 1450;
+    let maxX = 1720;
     let maxY = 820;
     state.modules.forEach((m) => {
-      maxX = Math.max(maxX, m.x + 320);
-      maxY = Math.max(maxY, m.y + 320);
+      const padX = m.type === 'master' ? 730 : 320;
+      const padY = m.type === 'master' ? 540 : 340;
+      maxX = Math.max(maxX, m.x + padX);
+      maxY = Math.max(maxY, m.y + padY);
     });
     dom.canvasStage.style.minWidth = `${maxX}px`;
     dom.canvasStage.style.minHeight = `${maxY}px`;
@@ -2467,12 +2484,12 @@
       const rhythm = addModule('rhythm', 356, 344, {
         pattern: 'chill',
         bpm: 78,
-        toneNorm: 0.56,
-        level: 0.66,
+        toneNorm: 0.78,
+        level: 0.80,
       });
       // 78 BPM の8分音符（約0.385秒）に合わせたダブディレイ
       const delay = addModule('delay', 652, 344, { time: 0.38, feedback: 0.48, mix: 0.62 });
-      const master = addModule('master', 964, 180, { volume: 0.78 });
+      const master = addModule('master', 964, 96, { volume: 0.78 });
 
       requestAnimationFrame(() => {
         addCable(synth.id, 'out', filter.id, 'in', true);
@@ -2626,19 +2643,37 @@
     let timeData = null;
 
     function tick(ts) {
-      // Master Out オシロスコープ描画
+      // Master Out 高精細オシロスコープ描画（グリッド＋ゼロクロス同期＋発光波形）
       if (state.scopeCanvas) {
         const c = state.scopeCanvas;
         const ctx2d = c.getContext('2d');
         const w = c.width;
         const h = c.height;
 
-        ctx2d.fillStyle = '#080b12';
+        ctx2d.fillStyle = '#060910';
         ctx2d.fillRect(0, 0, w, h);
 
+        // オシロスコープ風グリッド線（大画面向けに 12×6 分割）
+        ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+        ctx2d.lineWidth = 1.2;
+        for (let gx = 1; gx < 12; gx++) {
+          const x = (w / 12) * gx;
+          ctx2d.beginPath();
+          ctx2d.moveTo(x, 0);
+          ctx2d.lineTo(x, h);
+          ctx2d.stroke();
+        }
+        for (let gy = 1; gy < 6; gy++) {
+          const y = (h / 6) * gy;
+          ctx2d.beginPath();
+          ctx2d.moveTo(0, y);
+          ctx2d.lineTo(w, y);
+          ctx2d.stroke();
+        }
+
         // センターライン
-        ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-        ctx2d.lineWidth = 1;
+        ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+        ctx2d.lineWidth = 1.6;
         ctx2d.beginPath();
         ctx2d.moveTo(0, h / 2);
         ctx2d.lineTo(w, h / 2);
@@ -2652,17 +2687,58 @@
           }
           analyser.getByteTimeDomainData(timeData);
 
-          ctx2d.strokeStyle = state.isPlaying ? '#34d399' : '#475569';
-          ctx2d.lineWidth = 1.8;
+          // 立ち上がりゼロクロス点を検出して波形ブレを抑える
+          const drawLen = Math.floor(timeData.length * 0.5);
+          let startIdx = 0;
+          for (let i = 1; i < drawLen; i++) {
+            if (timeData[i - 1] < 128 && timeData[i] >= 128) {
+              startIdx = i;
+              break;
+            }
+          }
+
+          const grad = ctx2d.createLinearGradient(0, 0, w, 0);
+          if (state.isPlaying) {
+            grad.addColorStop(0, '#38bdf8');
+            grad.addColorStop(0.5, '#34d399');
+            grad.addColorStop(1, '#2dd4bf');
+          } else {
+            grad.addColorStop(0, '#475569');
+            grad.addColorStop(1, '#475569');
+          }
+
+          ctx2d.save();
+          ctx2d.strokeStyle = grad;
+          ctx2d.lineWidth = 4.6;
+          ctx2d.lineJoin = 'round';
+          ctx2d.lineCap = 'round';
+          if (state.isPlaying) {
+            ctx2d.shadowColor = 'rgba(52, 211, 153, 0.6)';
+            ctx2d.shadowBlur = 18;
+          }
+
           ctx2d.beginPath();
-          const slice = w / timeData.length;
-          for (let i = 0; i < timeData.length; i++) {
-            const v = (timeData[i] - 128) / 128;
-            const y = h / 2 + v * (h * 0.44);
+          const slice = w / (drawLen - 1);
+          for (let i = 0; i < drawLen; i++) {
+            // 視覚的に見やすいよう振幅を適度にブースト（クリップ防止付き）
+            const raw = (timeData[startIdx + i] - 128) / 128;
+            const boosted = Math.max(-0.96, Math.min(0.96, raw * 1.65));
+            const y = h / 2 + boosted * (h * 0.45);
             if (i === 0) ctx2d.moveTo(0, y);
             else ctx2d.lineTo(i * slice, y);
           }
           ctx2d.stroke();
+
+          // 波形下部のほのかな塗りつぶし
+          if (state.isPlaying) {
+            ctx2d.shadowBlur = 0;
+            ctx2d.lineTo(w, h / 2);
+            ctx2d.lineTo(0, h / 2);
+            ctx2d.closePath();
+            ctx2d.fillStyle = 'rgba(52, 211, 153, 0.08)';
+            ctx2d.fill();
+          }
+          ctx2d.restore();
         }
       }
 

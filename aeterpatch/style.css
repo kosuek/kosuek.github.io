@@ -357,7 +357,7 @@ html, body {
 }
 
 .module-node.type-synth { --module-accent: var(--col-synth); width: 274px; }
-.module-node.type-master { --module-accent: var(--col-master); width: 244px; }
+.module-node.type-master { --module-accent: var(--col-master); width: 680px; }
 .module-node.type-filter { --module-accent: var(--col-filter); }
 .module-node.type-delay { --module-accent: var(--col-delay); }
 .module-node.type-reverb { --module-accent: var(--col-reverb); }
@@ -723,10 +723,11 @@ html, body {
 /* Master Oscilloscope */
 .scope-canvas {
   width: 100%;
-  height: 54px;
-  border-radius: 6px;
-  background: #080b12;
-  border: 1px solid var(--border-subtle);
+  height: 330px;
+  border-radius: 10px;
+  background: #060910;
+  border: 1px solid #26334d;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.78);
   display: block;
 }
 

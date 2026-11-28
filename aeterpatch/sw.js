@@ -1,5 +1,5 @@
 // オフライン動作のためのService Worker（キャッシュファースト戦略）
-const CACHE_NAME = 'aether-patch-v6';
+const CACHE_NAME = 'aether-patch-v9';
 const ASSETS = [
   './',
   './index.html',
