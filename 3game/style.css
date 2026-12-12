@@ -313,6 +313,20 @@ input {
   color: var(--ink-soft);
 }
 
+.reload-wrap {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.reload-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  border-radius: 999px;
+}
+
 /* ===== Lobby Screen ===== */
 .lobby-card {
   padding: 16px;

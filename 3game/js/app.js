@@ -76,6 +76,7 @@
         btnCreateRoom: $('btn-create-room'),
         btnJoinRoom: $('btn-join-room'),
         btnSoloPractice: $('btn-solo-practice'),
+        btnReload: $('btn-reload'),
         homeStatus: $('home-status'),
 
         btnLobbyBack: $('btn-lobby-back'),
@@ -153,6 +154,12 @@
         this._startSoloPractice();
       });
 
+      if (this.el.btnReload) {
+        this.el.btnReload.addEventListener('click', () => {
+          this._hardReload();
+        });
+      }
+
       this.el.btnLobbyBack.addEventListener('click', () => {
         this._leaveToHome();
       });
@@ -219,12 +226,40 @@
     }
 
     _checkUrlRoomParam() {
-      const params = new URLSearchParams(global.location.search);
-      const room = params.get('room');
+      const url = new URL(global.location.href);
+      const room = url.searchParams.get('room');
+      if (url.searchParams.has('_r')) {
+        url.searchParams.delete('_r');
+        try {
+          global.history.replaceState(null, '', url.toString());
+        } catch (_) {}
+      }
       if (room) {
         const clean = room.trim().toUpperCase().slice(0, 4);
         this.el.inputRoomCode.value = clean;
         this._setHomeStatus(`招待コード「${clean}」が入力されました。「参加」を押してください。`, false);
+      }
+    }
+
+    async _hardReload() {
+      this._stopLoop();
+      this.net.disconnect();
+      if (this.el.btnReload) {
+        this.el.btnReload.disabled = true;
+        this.el.btnReload.textContent = '読み込み中...';
+      }
+      try {
+        if ('caches' in global) {
+          const keys = await global.caches.keys();
+          await Promise.all(keys.map((k) => global.caches.delete(k)));
+        }
+      } catch (_) {}
+      try {
+        const url = new URL(global.location.href);
+        url.searchParams.set('_r', String(Date.now()));
+        global.location.replace(url.toString());
+      } catch (_) {
+        global.location.reload();
       }
     }
 
@@ -356,6 +391,7 @@
 
     _getInviteUrl() {
       const url = new URL(global.location.href);
+      url.searchParams.delete('_r');
       url.searchParams.set('room', this.roomCode);
       return url.toString();
     }
