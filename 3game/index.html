@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f4f5f7">
+  <title>BOMB3 - 3人対戦ボムゲーム</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app" class="app">
+
+    <!-- ===== HOME SCREEN ===== -->
+    <section id="screen-home" class="screen active">
+      <div class="card home-card">
+        <div class="brand">
+          <div class="brand-dots" aria-hidden="true">
+            <span class="dot dot-p1"></span>
+            <span class="dot dot-p2"></span>
+            <span class="dot dot-p3"></span>
+          </div>
+          <h1 class="brand-title">BOMB<span>3</span></h1>
+          <p class="brand-sub">3人で遊ぶシンプルボム対戦</p>
+        </div>
+
+        <div class="field">
+          <label for="input-name">プレイヤー名</label>
+          <input id="input-name" type="text" maxlength="10" placeholder="なまえ（省略可）" autocomplete="off">
+        </div>
+
+        <div class="btn-stack">
+          <button id="btn-create-room" class="btn btn-primary btn-lg">
+            部屋をつくる（ホスト）
+          </button>
+
+          <div class="join-row">
+            <input id="input-room-code" class="code-input" type="text" maxlength="4" placeholder="部屋コード" autocomplete="off" autocapitalize="characters">
+            <button id="btn-join-room" class="btn btn-secondary">参加</button>
+          </div>
+
+          <div class="divider"><span>または</span></div>
+
+          <button id="btn-solo-practice" class="btn btn-ghost">
+            1人でCPUと練習する
+          </button>
+        </div>
+
+        <p id="home-status" class="status-msg" role="status"></p>
+
+        <div class="mini-help">
+          <span>十字キー：移動</span>
+          <span>BOMB：爆弾設置</span>
+          <span>PC：矢印/WASD + Space</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== LOBBY SCREEN ===== -->
+    <section id="screen-lobby" class="screen">
+      <div class="card lobby-card">
+        <header class="lobby-header">
+          <button id="btn-lobby-back" class="icon-btn" aria-label="戻る">←</button>
+          <div class="lobby-title-wrap">
+            <span class="lobby-label">ROOM CODE</span>
+            <strong id="lobby-room-code" class="room-code-display">----</strong>
+          </div>
+          <button id="btn-copy-link" class="btn btn-sm btn-outline">URLコピー</button>
+        </header>
+
+        <div id="lobby-share-area" class="share-area">
+          <div id="lobby-qr" class="qr-box" aria-label="招待QRコード"></div>
+          <p class="share-hint">QRコードを読み取るか、URL・4桁コードを他の2人に送ってください</p>
+        </div>
+
+        <div class="slots-section">
+          <div class="section-head">
+            <span>プレイヤー (3人対戦)</span>
+            <span id="lobby-role-badge" class="badge">HOST</span>
+          </div>
+          <div id="lobby-slots" class="slots-list">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <div id="lobby-host-options" class="options-row">
+          <label class="option-label" for="select-win-target">勝利条件</label>
+          <select id="select-win-target" class="select-input">
+            <option value="1">1勝先取（サクッと）</option>
+            <option value="2" selected>2勝先取（標準）</option>
+            <option value="3">3勝先取（じっくり）</option>
+          </select>
+        </div>
+
+        <div class="lobby-actions">
+          <button id="btn-start-match" class="btn btn-primary btn-lg">ゲーム開始</button>
+          <p id="lobby-status" class="status-msg" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== GAME SCREEN ===== -->
+    <section id="screen-game" class="screen game-screen">
+      <header class="game-hud">
+        <div id="hud-players" class="hud-players">
+          <!-- 3 player pills rendered dynamically -->
+        </div>
+        <div class="hud-meta">
+          <div id="hud-timer" class="hud-timer">01:30</div>
+          <div class="hud-icons">
+            <button id="btn-sound-toggle" class="icon-btn icon-btn-sm" aria-label="音声切替" title="音声切替">🔊</button>
+            <button id="btn-game-exit" class="icon-btn icon-btn-sm" aria-label="退出" title="ロビーへ">✕</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="board-stage">
+        <div class="board-frame">
+          <canvas id="game-canvas"></canvas>
+
+          <!-- Countdown / Hurry Up / Round Result Overlay -->
+          <div id="board-banner" class="board-banner hidden">
+            <div id="banner-text" class="banner-text">3</div>
+            <div id="banner-sub" class="banner-sub"></div>
+          </div>
+
+          <!-- Match End Overlay -->
+          <div id="result-overlay" class="result-overlay hidden">
+            <div class="result-card">
+              <div id="result-badge" class="result-badge">WINNER</div>
+              <h2 id="result-title" class="result-title">Player 1</h2>
+              <div id="result-scores" class="result-scores"></div>
+              <div id="result-actions" class="result-actions">
+                <button id="btn-rematch" class="btn btn-primary">もう1戦</button>
+                <button id="btn-to-lobby" class="btn btn-outline">ロビーへ</button>
+              </div>
+              <p id="result-wait-msg" class="status-msg"></p>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Portrait Touch Controller -->
+      <footer class="controls-bar" id="controls-bar">
+        <div class="dpad-zone">
+          <div id="touch-dpad" class="dpad" aria-label="方向パッド">
+            <div class="dpad-bg-v"></div>
+            <div class="dpad-bg-h"></div>
+            <div class="dpad-dir dpad-up" data-dir="up">▲</div>
+            <div class="dpad-dir dpad-down" data-dir="down">▼</div>
+            <div class="dpad-dir dpad-left" data-dir="left">◀</div>
+            <div class="dpad-dir dpad-right" data-dir="right">▶</div>
+            <div id="dpad-knob" class="dpad-center"></div>
+          </div>
+        </div>
+
+        <div class="stats-strip" id="my-stats-strip" aria-label="自分のステータス">
+          <div class="stat-pill" title="ボム数"><span>💣</span><strong id="stat-bombs">1</strong></div>
+          <div class="stat-pill" title="火力"><span>🔥</span><strong id="stat-fire">2</strong></div>
+          <div class="stat-pill" title="スピード"><span>⚡</span><strong id="stat-speed">1</strong></div>
+        </div>
+
+        <div class="action-zone">
+          <button id="btn-bomb" class="bomb-btn" aria-label="爆弾を置く">
+            <span class="bomb-btn-icon">●</span>
+            <span class="bomb-btn-label">BOMB</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="alert"></div>
+
+  <!-- External lightweight libs (gracefully handled if offline) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+  <!-- App scripts -->
+  <script src="./js/constants.js"></script>
+  <script src="./js/sound.js"></script>
+  <script src="./js/bot.js"></script>
+  <script src="./js/game.js"></script>
+  <script src="./js/network.js"></script>
+  <script src="./js/renderer.js"></script>
+  <script src="./js/controls.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

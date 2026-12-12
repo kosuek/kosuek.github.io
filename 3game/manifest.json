@@ -1,0 +1,18 @@
+{
+  "name": "BOMB3 - 3人対戦ボムゲーム",
+  "short_name": "BOMB3",
+  "description": "3人のスマホで遊べるシンプルなリアルタイムボム対戦ゲーム",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5f7",
+  "theme_color": "#f4f5f7",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
