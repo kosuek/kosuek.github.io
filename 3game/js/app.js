@@ -77,6 +77,8 @@
         btnJoinRoom: $('btn-join-room'),
         btnSoloPractice: $('btn-solo-practice'),
         btnReload: $('btn-reload'),
+        orientBtns: Array.from(document.querySelectorAll('[data-orient-btn]')),
+        fsBtns: Array.from(document.querySelectorAll('[data-fs-btn]')),
         homeStatus: $('home-status'),
 
         btnLobbyBack: $('btn-lobby-back'),
@@ -160,6 +162,25 @@
         });
       }
 
+      this.el.orientBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this._toggleOrientation();
+        });
+      });
+
+      this.el.fsBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this._toggleFullscreen();
+        });
+      });
+
+      const onFsChange = () => {
+        this._syncViewButtons();
+        this._scheduleCanvasResize();
+      };
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+
       this.el.btnLobbyBack.addEventListener('click', () => {
         this._leaveToHome();
       });
@@ -211,18 +232,134 @@
       });
 
       const onResize = () => {
-        if (this.el.screenGame.classList.contains('active')) {
-          this.renderer.resize();
-          // Follow-up resize for iOS Safari after orientation animation settles
-          setTimeout(() => {
-            if (this.el.screenGame.classList.contains('active')) {
-              this.renderer.resize();
-            }
-          }, 180);
+        // If phone physically rotated into real landscape, release CSS 90deg rotation so it never double-rotates
+        if (document.body.classList.contains('force-landscape') && global.innerWidth > global.innerHeight) {
+          document.body.classList.remove('force-landscape');
         }
+        if (document.body.classList.contains('force-portrait') && global.innerWidth < global.innerHeight) {
+          document.body.classList.remove('force-portrait');
+        }
+        this._syncViewButtons();
+        this._scheduleCanvasResize();
       };
       global.addEventListener('resize', onResize);
       global.addEventListener('orientationchange', onResize);
+      this._syncViewButtons();
+    }
+
+    _scheduleCanvasResize() {
+      if (!this.el.screenGame.classList.contains('active')) return;
+      this.renderer.resize();
+      requestAnimationFrame(() => {
+        if (this.el.screenGame.classList.contains('active')) {
+          this.renderer.resize();
+        }
+      });
+      setTimeout(() => {
+        if (this.el.screenGame.classList.contains('active')) {
+          this.renderer.resize();
+        }
+      }, 180);
+    }
+
+    _isEffectiveLandscape() {
+      if (document.body.classList.contains('force-landscape')) return true;
+      if (document.body.classList.contains('force-portrait')) return false;
+      return global.innerWidth >= global.innerHeight;
+    }
+
+    _isFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    _syncViewButtons() {
+      const isLand = this._isEffectiveLandscape();
+      const isFs = this._isFullscreen();
+
+      this.el.orientBtns.forEach((btn) => {
+        const isCompact = btn.classList.contains('icon-btn');
+        if (isCompact) {
+          btn.textContent = isLand ? '縦' : '横';
+        } else {
+          btn.textContent = isLand ? '📱 縦にする' : '📱 横にする';
+        }
+        btn.classList.toggle('active', document.body.classList.contains('force-landscape'));
+      });
+
+      this.el.fsBtns.forEach((btn) => {
+        const isCompact = btn.classList.contains('icon-btn');
+        if (isCompact) {
+          btn.textContent = isFs ? '✕⛶' : '⛶';
+        } else {
+          btn.textContent = isFs ? '⛶ 全画面解除' : '⛶ 全画面';
+        }
+        btn.classList.toggle('active', isFs);
+      });
+    }
+
+    async _toggleOrientation() {
+      const isLand = this._isEffectiveLandscape();
+      if (!isLand) {
+        // Switch to Landscape
+        document.body.classList.remove('force-portrait');
+        if (global.innerWidth < global.innerHeight) {
+          document.body.classList.add('force-landscape');
+          // Try native orientation lock if allowed (e.g. Android fullscreen)
+          if (global.screen && global.screen.orientation && typeof global.screen.orientation.lock === 'function') {
+            try {
+              await global.screen.orientation.lock('landscape');
+            } catch (_) {
+              // Fallback CSS 90deg force-landscape stays active
+            }
+          }
+        }
+      } else {
+        // Switch to Portrait
+        document.body.classList.remove('force-landscape');
+        if (global.screen && global.screen.orientation && typeof global.screen.orientation.unlock === 'function') {
+          try {
+            global.screen.orientation.unlock();
+          } catch (_) {}
+        }
+        if (global.innerWidth >= global.innerHeight) {
+          document.body.classList.add('force-portrait');
+        }
+      }
+      this._syncViewButtons();
+      this._scheduleCanvasResize();
+    }
+
+    async _toggleFullscreen() {
+      if (this._isFullscreen()) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (_) {}
+        this._syncViewButtons();
+        this._scheduleCanvasResize();
+        return;
+      }
+
+      const root = document.documentElement;
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        try {
+          await req.call(root);
+          this._syncViewButtons();
+          this._scheduleCanvasResize();
+          return;
+        } catch (_) {}
+      }
+
+      // iPhone Safari fallback guidance
+      const isStandalone =
+        global.navigator.standalone === true ||
+        (global.matchMedia && global.matchMedia('(display-mode: standalone)').matches);
+      if (isStandalone) {
+        this.showToast('すでに全画面（PWA）モードで表示中です');
+      } else {
+        this.showToast('iPhoneは共有ボタン→「ホーム画面に追加」で全画面になります');
+      }
     }
 
     _checkUrlRoomParam() {

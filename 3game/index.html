@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
-  <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body>
   <div id="app" class="app">
@@ -35,8 +35,10 @@
             <span>スマホは横持ち推奨</span>
           </div>
 
-          <div class="reload-wrap">
-            <button id="btn-reload" class="btn btn-sm btn-outline reload-btn" type="button">↻ 再読み込み</button>
+          <div class="util-bar">
+            <button id="btn-reload" class="btn btn-sm btn-outline util-btn" type="button">↻ 再読込</button>
+            <button id="btn-home-orient" class="btn btn-sm btn-outline util-btn" type="button" data-orient-btn>横/縦</button>
+            <button id="btn-home-fullscreen" class="btn btn-sm btn-outline util-btn" type="button" data-fs-btn>⛶ 全画面</button>
           </div>
         </div>
 
@@ -125,6 +127,8 @@
       <div class="hud-meta" id="hud-meta">
         <div id="hud-timer" class="hud-timer">01:30</div>
         <div class="hud-icons">
+          <button id="btn-game-orient" class="icon-btn icon-btn-sm" aria-label="縦横切替" title="縦横切替" data-orient-btn>縦/横</button>
+          <button id="btn-game-fullscreen" class="icon-btn icon-btn-sm" aria-label="全画面切替" title="全画面切替" data-fs-btn>⛶</button>
           <button id="btn-sound-toggle" class="icon-btn icon-btn-sm" aria-label="音声切替" title="音声切替">🔊</button>
           <button id="btn-game-exit" class="icon-btn icon-btn-sm" aria-label="退出" title="ロビーへ">✕</button>
         </div>
@@ -182,23 +186,22 @@
       </div>
     </section>
 
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden" role="alert"></div>
   </div>
-
-  <!-- Toast notification -->
-  <div id="toast" class="toast hidden" role="alert"></div>
 
   <!-- External lightweight libs (gracefully handled if offline) -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 
   <!-- App scripts -->
-  <script src="./js/constants.js?v=4"></script>
-  <script src="./js/sound.js?v=4"></script>
-  <script src="./js/bot.js?v=4"></script>
-  <script src="./js/game.js?v=4"></script>
-  <script src="./js/network.js?v=4"></script>
-  <script src="./js/renderer.js?v=4"></script>
-  <script src="./js/controls.js?v=4"></script>
-  <script src="./js/app.js?v=4"></script>
+  <script src="./js/constants.js?v=5"></script>
+  <script src="./js/sound.js?v=5"></script>
+  <script src="./js/bot.js?v=5"></script>
+  <script src="./js/game.js?v=5"></script>
+  <script src="./js/network.js?v=5"></script>
+  <script src="./js/renderer.js?v=5"></script>
+  <script src="./js/controls.js?v=5"></script>
+  <script src="./js/app.js?v=5"></script>
 </body>
 </html>

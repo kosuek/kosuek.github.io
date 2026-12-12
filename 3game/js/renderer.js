@@ -16,11 +16,12 @@
     }
 
     resize() {
-      const rect = this.canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      const w = this.canvas.clientWidth || this.canvas.getBoundingClientRect().width;
+      const h = this.canvas.clientHeight || this.canvas.getBoundingClientRect().height;
+      if (w <= 0 || h <= 0) return;
       // Cap DPR at 2 for crisp visuals without 3x Retina GPU slowdown on phones
       const dpr = Math.min(global.devicePixelRatio || 1, 2);
-      const size = Math.floor(Math.min(rect.width, rect.height));
+      const size = Math.floor(Math.min(w, h));
       if (size <= 0) return;
       this.logicalSize = size;
       const px = Math.floor(size * dpr);

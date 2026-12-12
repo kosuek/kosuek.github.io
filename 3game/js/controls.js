@@ -51,8 +51,15 @@
         const rect = dpad.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        const dx = clientX - cx;
-        const dy = clientY - cy;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        // Remap screen vector to local D-pad axes when CSS 90deg landscape rotation is active
+        if (document.body.classList.contains('force-landscape')) {
+          const sx = dx;
+          const sy = dy;
+          dx = sy;
+          dy = -sx;
+        }
         if (Math.hypot(dx, dy) < 12) return null;
         if (Math.abs(dx) >= Math.abs(dy)) {
           return dx > 0 ? 'right' : 'left';

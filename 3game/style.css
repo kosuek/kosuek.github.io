@@ -313,18 +313,26 @@ input {
   color: var(--ink-soft);
 }
 
-.reload-wrap {
+.util-bar {
   margin-top: 10px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 6px;
 }
 
-.reload-btn {
+.util-btn {
   height: 30px;
-  padding: 0 12px;
-  font-size: 0.76rem;
+  padding: 0 10px;
+  font-size: 0.74rem;
   color: var(--ink-soft);
   border-radius: 999px;
+}
+
+.util-btn.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
 }
 
 /* ===== Lobby Screen ===== */
@@ -525,9 +533,98 @@ input {
   flex-direction: column;
 }
 
+/* ===== Forced Landscape (90deg rotation when phone portrait lock is on) ===== */
+body.force-landscape .app {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100vw;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(90deg);
+  padding: 0;
+}
+
+body.force-landscape .board-frame {
+  height: min(calc(100vw - 14px), calc(100dvh - 300px), 560px);
+  width: min(calc(100vw - 14px), calc(100dvh - 300px), 560px);
+}
+
+body.force-landscape .home-card {
+  max-width: 660px;
+  display: grid;
+  grid-template-columns: 0.9fr 1.15fr;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 18px;
+}
+
+body.force-landscape .home-brand-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+body.force-landscape .brand {
+  margin-bottom: 8px;
+}
+
+body.force-landscape .lobby-card {
+  max-width: 680px;
+  padding: 10px 14px;
+  gap: 8px;
+}
+
+body.force-landscape .lobby-body {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+body.force-landscape .share-area {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  width: 175px;
+  flex-shrink: 0;
+  padding: 10px 8px;
+}
+
+body.force-landscape .qr-box {
+  width: 96px;
+  height: 96px;
+}
+
+body.force-landscape .lobby-main-col {
+  flex: 1;
+  min-width: 0;
+}
+
+body.force-landscape .screen.game-screen.active {
+  grid-template-columns: minmax(132px, 1fr) auto minmax(132px, 1fr);
+  column-gap: 6px;
+  row-gap: 4px;
+  padding: 4px 8px;
+}
+
+body.force-landscape .hud-pill {
+  padding: 4px 6px;
+}
+
+body.force-landscape .dpad {
+  transform: scale(0.9);
+  transform-origin: center bottom;
+}
+
+body.force-landscape .bomb-btn {
+  width: 96px;
+  height: 96px;
+}
+
 /* ===== Landscape Home & Lobby (2-column compact) ===== */
 @media (orientation: landscape) and (min-width: 560px) {
-  .home-card {
+  body:not(.force-portrait) .home-card {
     max-width: 680px;
     display: grid;
     grid-template-columns: 0.9fr 1.15fr;
@@ -536,28 +633,28 @@ input {
     padding: 18px 22px;
   }
 
-  .home-brand-col {
+  body:not(.force-portrait) .home-brand-col {
     display: flex;
     flex-direction: column;
     justify-content: center;
   }
 
-  .brand {
+  body:not(.force-portrait) .brand {
     margin-bottom: 10px;
   }
 
-  .lobby-card {
+  body:not(.force-portrait) .lobby-card {
     max-width: 720px;
     padding: 12px 16px;
     gap: 10px;
   }
 
-  .lobby-body {
+  body:not(.force-portrait) .lobby-body {
     flex-direction: row;
     align-items: stretch;
   }
 
-  .share-area {
+  body:not(.force-portrait) .share-area {
     flex-direction: column;
     justify-content: center;
     text-align: center;
@@ -566,12 +663,12 @@ input {
     padding: 12px 10px;
   }
 
-  .qr-box {
+  body:not(.force-portrait) .qr-box {
     width: 108px;
     height: 108px;
   }
 
-  .lobby-main-col {
+  body:not(.force-portrait) .lobby-main-col {
     flex: 1;
     min-width: 0;
   }
@@ -677,53 +774,101 @@ input {
   justify-content: center;
 }
 
-/* --- PORTRAIT FALLBACK LAYOUT --- */
+/* --- PORTRAIT LAYOUT (Natural portrait OR forced portrait) --- */
 @media (orientation: portrait) {
-  .app {
+  body:not(.force-landscape) .app {
     max-width: 480px;
   }
 
-  .screen.game-screen.active {
+  body:not(.force-landscape) .screen.game-screen.active {
     grid-template-columns: 1fr auto 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr auto;
     grid-template-areas:
-      "players players meta"
+      "players players players"
+      "meta    meta    meta"
       "board   board   board"
       "dpad    stats   action";
     column-gap: 6px;
-    row-gap: 6px;
-    padding: 8px 10px 10px;
+    row-gap: 5px;
+    padding: 6px 10px 10px;
   }
 
-  .hud-players {
+  body:not(.force-landscape) .hud-players {
     max-width: none;
     flex-direction: row;
     align-self: center;
   }
 
-  .hud-meta {
+  body:not(.force-landscape) .hud-meta {
     max-width: none;
-    width: auto;
-    justify-content: flex-end;
+    width: 100%;
+    justify-content: space-between;
     align-self: center;
   }
 
-  .board-frame {
-    width: min(calc(100vw - 20px), calc(100dvh - 235px), 460px);
-    height: min(calc(100vw - 20px), calc(100dvh - 235px), 460px);
+  body:not(.force-landscape) .board-frame {
+    width: min(calc(100vw - 20px), calc(100dvh - 260px), 460px);
+    height: min(calc(100vw - 20px), calc(100dvh - 260px), 460px);
   }
 
-  .stats-strip {
+  body:not(.force-landscape) .stats-strip {
     flex-direction: column;
     width: auto;
     align-self: center;
   }
 
-  .dpad-zone,
-  .action-zone {
+  body:not(.force-landscape) .dpad-zone,
+  body:not(.force-landscape) .action-zone {
     align-self: center;
     padding-bottom: 0;
   }
+}
+
+body.force-portrait .app {
+  max-width: 480px;
+}
+
+body.force-portrait .screen.game-screen.active {
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-areas:
+    "players players players"
+    "meta    meta    meta"
+    "board   board   board"
+    "dpad    stats   action";
+  column-gap: 6px;
+  row-gap: 5px;
+  padding: 6px 10px 10px;
+}
+
+body.force-portrait .hud-players {
+  max-width: none;
+  flex-direction: row;
+  align-self: center;
+}
+
+body.force-portrait .hud-meta {
+  max-width: none;
+  width: 100%;
+  justify-content: space-between;
+  align-self: center;
+}
+
+body.force-portrait .board-frame {
+  width: min(calc(100vw - 20px), calc(100dvh - 260px), 460px);
+  height: min(calc(100vw - 20px), calc(100dvh - 260px), 460px);
+}
+
+body.force-portrait .stats-strip {
+  flex-direction: column;
+  width: auto;
+  align-self: center;
+}
+
+body.force-portrait .dpad-zone,
+body.force-portrait .action-zone {
+  align-self: center;
+  padding-bottom: 0;
 }
 
 /* ===== HUD Components ===== */
@@ -806,7 +951,19 @@ input {
 
 .hud-icons {
   display: flex;
-  gap: 4px;
+  gap: 3px;
+}
+
+.hud-icons .icon-btn-sm {
+  width: 28px;
+  height: 28px;
+  font-size: 0.72rem;
+}
+
+.hud-icons .icon-btn-sm.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
 }
 
 .stat-pill {
@@ -1084,16 +1241,16 @@ input {
 
 /* Compact portrait phones */
 @media (orientation: portrait) and (max-height: 680px) {
-  .board-frame {
-    width: min(calc(100vw - 20px), calc(100dvh - 205px));
-    height: min(calc(100vw - 20px), calc(100dvh - 205px));
+  body:not(.force-landscape) .board-frame {
+    width: min(calc(100vw - 20px), calc(100dvh - 230px));
+    height: min(calc(100vw - 20px), calc(100dvh - 230px));
   }
 
-  .dpad {
+  body:not(.force-landscape) .dpad {
     transform: scale(0.86);
   }
 
-  .bomb-btn {
+  body:not(.force-landscape) .bomb-btn {
     width: 90px;
     height: 90px;
   }
@@ -1105,7 +1262,7 @@ input {
 }
 
 .toast {
-  position: fixed;
+  position: absolute;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
