@@ -1,14 +1,14 @@
 {
-  "name": "AETHER PATCH — Modular Ambient Drone Synth",
+  "name": "AETHER PATCH — Ambient Idle",
   "short_name": "AetherPatch",
-  "description": "コード持続音とモジュラーケーブル接続でアンビエント／ジェネレーティブ音楽を作るWebシンセサイザー",
+  "description": "Evolve a single sine wave into an infinite generative ambient modular symphony.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0d13",
-  "theme_color": "#0f131d",
-  "categories": ["music", "entertainment", "utilities"],
+  "background_color": "#070a10",
+  "theme_color": "#0b0f19",
+  "categories": ["games", "music", "entertainment"],
   "icons": [
     {
       "src": "./icon.svg",
