@@ -32,8 +32,9 @@
     ROUND_END_GRACE: 0.85,
     ROUND_NEXT_DELAY: 2.4,
 
-    NET_PREFIX: 'bmb3-room-',
-    SNAPSHOT_MS: 50,
+    NET_PREFIX: 'bmb3/v1/',
+    MQTT_BROKER: 'wss://broker.emqx.io:8084/mqtt',
+    SNAPSHOT_MS: 60,
 
     PLAYER_COLORS: ['#ef4444', '#3b82f6', '#eab308'],
     PLAYER_DARK: ['#b91c1c', '#1d4ed8', '#a16207'],

@@ -13,165 +13,201 @@
     return s;
   }
 
+  function randomClientId() {
+    return 'bmb3_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  const textDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8') : null;
+  function decodePayload(payload) {
+    if (typeof payload === 'string') return payload;
+    if (textDecoder && payload instanceof Uint8Array) {
+      return textDecoder.decode(payload);
+    }
+    return payload.toString();
+  }
+
   class NetManager {
     constructor(handlers) {
       this.handlers = handlers || {};
-      this.peer = null;
-      this.role = null; // 'host' | 'guest' | 'solo'
+      this.client = null;
+      this.cid = null;
+      this.role = null; // 'host' | 'guest'
       this.roomCode = null;
       this.mySlot = 0;
-      this.hostConn = null;
-      this.guestConns = new Map(); // peerId -> { conn, slot }
+      this.guestMap = new Map(); // cid -> { slot, lastSeen }
       this._joinTimer = null;
-      this._onVisibilityBound = () => this._handleVisibilityReturn();
-      if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', this._onVisibilityBound);
-      }
-      if (typeof global.addEventListener === 'function') {
-        global.addEventListener('online', this._onVisibilityBound);
-      }
+      this._helloInterval = null;
+      this._heartbeatInterval = null;
     }
 
-    _handleVisibilityReturn() {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
-        try {
-          this.peer.reconnect();
-          if (this.handlers.onToast) {
-            this.handlers.onToast('通信サーバーへ再接続しました');
-          }
-        } catch (_) {}
-      }
+    _topics(code) {
+      const base = BMB.CONST.NET_PREFIX + code;
+      return {
+        c2h: base + '/c2h',
+        h2c: base + '/h2c'
+      };
     }
 
-    _createPeer(id) {
-      if (typeof global.Peer === 'undefined') {
-        throw new Error('PeerJSライブラリを読み込めませんでした。インターネット接続を確認してください。');
+    _connectBroker(cid, willTopic, willPayload) {
+      if (typeof global.mqtt === 'undefined' || typeof global.mqtt.connect !== 'function') {
+        throw new Error('通信ライブラリを読み込めませんでした。ページを再読み込みしてください。');
       }
-      return new global.Peer(id, {
-        debug: 0,
-        pingInterval: 5000,
-        config: {
-          iceCandidatePoolSize: 4,
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun2.l.google.com:19302' },
-            { urls: 'stun:stun.cloudflare.com:3478' }
-          ]
+      this.cid = cid;
+      return global.mqtt.connect(BMB.CONST.MQTT_BROKER, {
+        clientId: cid,
+        clean: true,
+        connectTimeout: 10000,
+        reconnectPeriod: 1500,
+        keepalive: 20,
+        will: {
+          topic: willTopic,
+          payload: JSON.stringify(willPayload),
+          qos: 0,
+          retain: false
         }
       });
+    }
+
+    _publish(topic, obj) {
+      if (!this.client || !this.client.connected) return;
+      try {
+        this.client.publish(topic, JSON.stringify(obj), { qos: 0, retain: false });
+      } catch (_) {}
     }
 
     createHostRoom() {
       this.disconnect();
       return new Promise((resolve, reject) => {
-        const tryCreate = (attempt) => {
-          const code = generateRoomCode();
-          const peerId = BMB.CONST.NET_PREFIX + code;
-          let settled = false;
+        const code = generateRoomCode();
+        const topics = this._topics(code);
+        let settled = false;
 
-          let peer;
+        let client;
+        try {
+          const cid = randomClientId();
+          client = this._connectBroker(cid, topics.h2c, { type: 'host_leave' });
+        } catch (err) {
+          reject(err);
+          return;
+        }
+
+        this.client = client;
+        this.role = 'host';
+        this.roomCode = code;
+        this.mySlot = 0;
+
+        const timeout = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            this.disconnect();
+            reject(new Error('通信サーバーへの接続がタイムアウトしました。電波状況をご確認ください。'));
+          }
+        }, 12000);
+
+        client.on('connect', () => {
+          client.subscribe(topics.c2h, { qos: 0 }, (err) => {
+            if (err) {
+              if (!settled) {
+                settled = true;
+                clearTimeout(timeout);
+                this.disconnect();
+                reject(new Error('部屋の作成に失敗しました。'));
+              }
+              return;
+            }
+            if (!settled) {
+              settled = true;
+              clearTimeout(timeout);
+              this._startHostHeartbeat();
+              resolve({ roomCode: code });
+            }
+          });
+        });
+
+        client.on('message', (topic, payload) => {
+          if (topic !== topics.c2h) return;
+          let msg;
           try {
-            peer = this._createPeer(peerId);
-          } catch (err) {
-            reject(err);
+            msg = JSON.parse(decodePayload(payload));
+          } catch (_) {
             return;
           }
+          if (!msg || typeof msg !== 'object') return;
+          this._handleHostMessage(msg, topics);
+        });
 
-          this.peer = peer;
-          this.role = 'host';
-          this.mySlot = 0;
-
-          const timeout = setTimeout(() => {
-            if (!settled) {
-              settled = true;
-              this.disconnect();
-              reject(new Error('通信サーバーへの接続がタイムアウトしました。'));
-            }
-          }, 12000);
-
-          peer.on('open', () => {
-            if (settled) return;
+        client.on('error', (err) => {
+          if (!settled) {
             settled = true;
             clearTimeout(timeout);
-            this.roomCode = code;
-            this._setupHostListeners(peer);
-            resolve({ roomCode: code });
-          });
-
-          peer.on('error', (err) => {
-            if (!settled) {
-              clearTimeout(timeout);
-              if (err && err.type === 'unavailable-id' && attempt < 4) {
-                try { peer.destroy(); } catch (_) {}
-                tryCreate(attempt + 1);
-                return;
-              }
-              settled = true;
-              this.disconnect();
-              reject(new Error(this._friendlyError(err)));
-            } else if (this.handlers.onError) {
-              this.handlers.onError(this._friendlyError(err));
-            }
-          });
-        };
-
-        tryCreate(0);
+            this.disconnect();
+            reject(new Error('通信サーバーに接続できませんでした。(' + (err && err.message ? err.message : 'error') + ')'));
+          }
+        });
       });
     }
 
-    _setupHostListeners(peer) {
-      peer.on('connection', (conn) => {
-        conn.on('open', () => {
-          // Wait for guest hello message with player name
-        });
+    _handleHostMessage(msg, topics) {
+      const cid = msg.cid;
+      if (!cid) return;
 
-        conn.on('data', (msg) => {
-          if (!msg || typeof msg !== 'object') return;
-          if (msg.type === 'hello') {
-            if (this.handlers.onGuestHello) {
-              const slot = this.handlers.onGuestHello(conn, msg.name);
-              if (slot === -1) {
-                this._safeSend(conn, { type: 'reject', reason: '満員、または対戦中です。' });
-                setTimeout(() => {
-                  try { conn.close(); } catch (_) {}
-                }, 250);
-              } else {
-                this.guestConns.set(conn.peer, { conn, slot });
-                this._safeSend(conn, { type: 'welcome', slot });
-                if (this.handlers.onGuestReady) {
-                  this.handlers.onGuestReady(slot);
-                }
-              }
-            }
-          } else if (msg.type === 'input') {
-            const entry = this.guestConns.get(conn.peer);
-            if (entry && this.handlers.onGuestInput) {
-              this.handlers.onGuestInput(entry.slot, msg.dir, msg.bombSeq);
-            }
+      if (msg.type === 'hello') {
+        const existing = this.guestMap.get(cid);
+        if (existing) {
+          existing.lastSeen = Date.now();
+          this._publish(topics.h2c, { type: 'welcome', to: cid, slot: existing.slot });
+          if (this.handlers.onGuestReady) this.handlers.onGuestReady(existing.slot);
+          return;
+        }
+        if (this.handlers.onGuestHello) {
+          const slot = this.handlers.onGuestHello({ peer: cid }, msg.name);
+          if (slot === -1) {
+            this._publish(topics.h2c, { type: 'reject', to: cid, reason: '満員、または対戦中です。' });
+          } else {
+            this.guestMap.set(cid, { slot, lastSeen: Date.now() });
+            this._publish(topics.h2c, { type: 'welcome', to: cid, slot });
+            if (this.handlers.onGuestReady) this.handlers.onGuestReady(slot);
           }
-        });
+        }
+      } else if (msg.type === 'input') {
+        const entry = this.guestMap.get(cid);
+        if (entry) {
+          entry.lastSeen = Date.now();
+          if (this.handlers.onGuestInput) {
+            this.handlers.onGuestInput(entry.slot, msg.dir, msg.bombSeq);
+          }
+        }
+      } else if (msg.type === 'ping') {
+        const entry = this.guestMap.get(cid);
+        if (entry) {
+          entry.lastSeen = Date.now();
+          this._publish(topics.h2c, { type: 'pong', to: cid });
+        }
+      } else if (msg.type === 'leave') {
+        const entry = this.guestMap.get(cid);
+        if (entry) {
+          this.guestMap.delete(cid);
+          if (this.handlers.onGuestDisconnect) {
+            this.handlers.onGuestDisconnect(entry.slot);
+          }
+        }
+      }
+    }
 
-        const handleClose = () => {
-          const entry = this.guestConns.get(conn.peer);
-          if (entry) {
-            this.guestConns.delete(conn.peer);
+    _startHostHeartbeat() {
+      clearInterval(this._heartbeatInterval);
+      this._heartbeatInterval = setInterval(() => {
+        if (this.role !== 'host') return;
+        const now = Date.now();
+        for (const [cid, entry] of this.guestMap.entries()) {
+          if (now - entry.lastSeen > 15000) {
+            this.guestMap.delete(cid);
             if (this.handlers.onGuestDisconnect) {
               this.handlers.onGuestDisconnect(entry.slot);
             }
           }
-        };
-
-        conn.on('close', handleClose);
-        conn.on('error', handleClose);
-      });
-
-      peer.on('disconnected', () => {
-        if (this.peer && !this.peer.destroyed) {
-          try { this.peer.reconnect(); } catch (_) {}
         }
-      });
+      }, 3000);
     }
 
     joinRoom(rawCode, playerName, onProgress) {
@@ -186,19 +222,21 @@
       };
 
       return new Promise((resolve, reject) => {
+        const topics = this._topics(code);
         let settled = false;
-        let stage = 'signaling';
-        let lastIceState = 'new';
-        let peer;
+        let connectedToBroker = false;
+
+        let client;
         try {
           report('通信サーバーに接続中...');
-          peer = this._createPeer(undefined);
+          const cid = randomClientId();
+          client = this._connectBroker(cid, topics.c2h, { type: 'leave', cid });
         } catch (err) {
           reject(err);
           return;
         }
 
-        this.peer = peer;
+        this.client = client;
         this.role = 'guest';
         this.roomCode = code;
 
@@ -206,163 +244,140 @@
           if (settled) return;
           settled = true;
           clearTimeout(this._joinTimer);
+          clearInterval(this._helloInterval);
           this.disconnect();
           reject(new Error(message));
         };
 
         this._joinTimer = setTimeout(() => {
-          if (stage === 'signaling') {
+          if (!connectedToBroker) {
             fail('通信サーバーへの接続がタイムアウトしました。電波状況をご確認ください。');
-          } else if (stage === 'ice') {
-            fail(`P2P接続がタイムアウトしました (${lastIceState})。4G/5G回線やWi-Fiの制限で直接通信がブロックされている可能性があります。`);
           } else {
-            fail('ホストからの応答がありません。ホストが部屋画面を開いたままか確認してください。');
+            fail('部屋が見つからないか、ホストの応答がありません。4桁コードを確認してください。');
           }
-        }, 18000);
+        }, 12000);
 
-        peer.on('open', () => {
-          stage = 'ice';
-          report(`部屋 ${code} へP2P接続中...`);
-          const hostId = BMB.CONST.NET_PREFIX + code;
-          const conn = peer.connect(hostId, {
-            reliable: true,
-            serialization: 'json'
+        const sendHello = () => {
+          this._publish(topics.c2h, {
+            type: 'hello',
+            cid: this.cid,
+            name: playerName || ''
           });
-          this.hostConn = conn;
+        };
 
-          // Monitor ICE state to diagnose carrier NAT / firewall blocks
-          let iceWatched = false;
-          const watchIce = (tries) => {
-            if (settled || iceWatched) return;
-            const pc = conn.peerConnection;
-            if (!pc) {
-              if (tries < 20) setTimeout(() => watchIce(tries + 1), 150);
+        client.on('connect', () => {
+          connectedToBroker = true;
+          client.subscribe(topics.h2c, { qos: 0 }, (err) => {
+            if (err) {
+              fail('部屋への参加処理に失敗しました。');
               return;
             }
-            iceWatched = true;
-            const updateIce = () => {
-              lastIceState = pc.iceConnectionState || lastIceState;
-              if (!settled && stage === 'ice') {
-                report(`部屋 ${code} へP2P接続中... (${lastIceState})`);
-                if (lastIceState === 'failed') {
-                  fail('P2P通信が回線側でブロックされました (ICE failed)。同じWi-Fiに繋ぐか、別の人がホストを試してください。');
-                }
-              }
-            };
-            pc.addEventListener('iceconnectionstatechange', updateIce);
-            updateIce();
-          };
-          setTimeout(() => watchIce(0), 50);
-
-          conn.on('open', () => {
-            stage = 'handshake';
-            report('ホストの応答を待っています...');
-            this._safeSend(conn, { type: 'hello', name: playerName || '' });
-          });
-
-          conn.on('data', (msg) => {
-            if (!msg || typeof msg !== 'object') return;
-            if (msg.type === 'welcome') {
-              if (!settled) {
-                settled = true;
-                clearTimeout(this._joinTimer);
-                this.mySlot = msg.slot;
-                resolve({ slot: msg.slot, roomCode: code });
-              }
-            } else if (msg.type === 'reject') {
-              fail(msg.reason || '入室できませんでした。');
-            } else if (msg.type === 'lobby') {
-              if (this.handlers.onLobbyUpdate) this.handlers.onLobbyUpdate(msg.data);
-            } else if (msg.type === 'start') {
-              if (this.handlers.onMatchStart) this.handlers.onMatchStart(msg.data);
-            } else if (msg.type === 'state') {
-              if (this.handlers.onStateSnapshot) this.handlers.onStateSnapshot(msg.data);
-            } else if (msg.type === 'to_lobby') {
-              if (this.handlers.onReturnToLobby) this.handlers.onReturnToLobby(msg.data);
-            } else if (msg.type === 'toast') {
-              if (this.handlers.onToast) this.handlers.onToast(msg.message);
-            }
-          });
-
-          const onHostDrop = () => {
             if (!settled) {
-              fail('ホストに接続できませんでした。部屋コードを確認してください。');
-            } else if (this.handlers.onHostDisconnect) {
-              this.handlers.onHostDisconnect();
+              report(`部屋 ${code} のホストを呼び出し中...`);
+              sendHello();
+              clearInterval(this._helloInterval);
+              this._helloInterval = setInterval(() => {
+                if (!settled) sendHello();
+              }, 1200);
             }
-          };
-
-          conn.on('close', onHostDrop);
-          conn.on('error', onHostDrop);
+          });
         });
 
-        peer.on('error', (err) => {
-          fail(this._friendlyError(err));
+        client.on('message', (topic, payload) => {
+          if (topic !== topics.h2c) return;
+          let msg;
+          try {
+            msg = JSON.parse(decodePayload(payload));
+          } catch (_) {
+            return;
+          }
+          if (!msg || typeof msg !== 'object') return;
+          if (msg.to && msg.to !== this.cid) return;
+
+          if (msg.type === 'welcome') {
+            if (!settled) {
+              settled = true;
+              clearTimeout(this._joinTimer);
+              clearInterval(this._helloInterval);
+              this.mySlot = msg.slot;
+              this._startGuestHeartbeat(topics);
+              resolve({ slot: msg.slot, roomCode: code });
+            }
+          } else if (msg.type === 'reject') {
+            fail(msg.reason || '入室できませんでした。');
+          } else if (msg.type === 'host_leave') {
+            if (settled && this.handlers.onHostDisconnect) {
+              this.handlers.onHostDisconnect();
+            }
+          } else if (msg.type === 'lobby') {
+            if (this.handlers.onLobbyUpdate) this.handlers.onLobbyUpdate(msg.data);
+          } else if (msg.type === 'start') {
+            if (this.handlers.onMatchStart) this.handlers.onMatchStart(msg.data);
+          } else if (msg.type === 'state') {
+            if (this.handlers.onStateSnapshot) this.handlers.onStateSnapshot(msg.data);
+          } else if (msg.type === 'to_lobby') {
+            if (this.handlers.onReturnToLobby) this.handlers.onReturnToLobby(msg.data);
+          } else if (msg.type === 'toast') {
+            if (this.handlers.onToast) this.handlers.onToast(msg.message);
+          }
+        });
+
+        client.on('error', (err) => {
+          if (!settled) {
+            fail('通信エラーが発生しました。(' + (err && err.message ? err.message : 'error') + ')');
+          }
         });
       });
     }
 
-    broadcast(msg) {
-      if (this.role !== 'host') return;
-      for (const entry of this.guestConns.values()) {
-        this._safeSend(entry.conn, msg);
-      }
+    _startGuestHeartbeat(topics) {
+      clearInterval(this._heartbeatInterval);
+      this._heartbeatInterval = setInterval(() => {
+        if (this.role !== 'guest') return;
+        this._publish(topics.c2h, { type: 'ping', cid: this.cid });
+      }, 3000);
     }
 
-    sendToSlot(slot, msg) {
-      if (this.role !== 'host') return;
-      for (const entry of this.guestConns.values()) {
-        if (entry.slot === slot) {
-          this._safeSend(entry.conn, msg);
-        }
-      }
+    broadcast(msg) {
+      if (this.role !== 'host' || !this.roomCode) return;
+      const topics = this._topics(this.roomCode);
+      this._publish(topics.h2c, msg);
     }
 
     sendInput(dir, bombSeq) {
-      if (this.role !== 'guest' || !this.hostConn) return;
-      this._safeSend(this.hostConn, { type: 'input', dir, bombSeq });
-    }
-
-    _safeSend(conn, msg) {
-      if (conn && conn.open) {
-        try {
-          conn.send(msg);
-        } catch (_) {}
-      }
-    }
-
-    _friendlyError(err) {
-      if (!err) return '通信エラーが発生しました。';
-      switch (err.type) {
-        case 'peer-unavailable':
-          return '指定された部屋が見つかりませんでした。コードを確認してください。';
-        case 'network':
-        case 'server-error':
-        case 'socket-error':
-          return 'ネットワーク接続に問題があります。回線を確認して再度お試しください。';
-        case 'browser-incompatible':
-          return 'お使いのブラウザはWebRTC通信に対応していません。';
-        default:
-          return `通信エラー (${err.type || 'unknown'})`;
-      }
+      if (this.role !== 'guest' || !this.roomCode) return;
+      const topics = this._topics(this.roomCode);
+      this._publish(topics.c2h, {
+        type: 'input',
+        cid: this.cid,
+        dir,
+        bombSeq
+      });
     }
 
     disconnect() {
       clearTimeout(this._joinTimer);
-      for (const entry of this.guestConns.values()) {
-        try { entry.conn.close(); } catch (_) {}
+      clearInterval(this._helloInterval);
+      clearInterval(this._heartbeatInterval);
+
+      if (this.client && this.roomCode) {
+        const topics = this._topics(this.roomCode);
+        if (this.role === 'host') {
+          this._publish(topics.h2c, { type: 'host_leave' });
+        } else if (this.role === 'guest' && this.cid) {
+          this._publish(topics.c2h, { type: 'leave', cid: this.cid });
+        }
       }
-      this.guestConns.clear();
-      if (this.hostConn) {
-        try { this.hostConn.close(); } catch (_) {}
-        this.hostConn = null;
+
+      if (this.client) {
+        try { this.client.end(true); } catch (_) {}
+        this.client = null;
       }
-      if (this.peer) {
-        try { this.peer.destroy(); } catch (_) {}
-        this.peer = null;
-      }
+
+      this.guestMap.clear();
       this.role = null;
       this.roomCode = null;
+      this.cid = null;
     }
   }
 
