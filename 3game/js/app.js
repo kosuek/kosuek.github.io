@@ -280,7 +280,11 @@
       this._setHomeBusy(true);
       this._setHomeStatus(`部屋 ${code} に接続中...`, false);
       try {
-        const { slot, roomCode } = await this.net.joinRoom(code, this.el.inputName.value.trim());
+        const { slot, roomCode } = await this.net.joinRoom(
+          code,
+          this.el.inputName.value.trim(),
+          (msg) => this._setHomeStatus(msg, false)
+        );
         this.mode = 'guest';
         this.mySlot = slot;
         this.roomCode = roomCode;

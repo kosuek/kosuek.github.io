@@ -23,6 +23,25 @@
       this.hostConn = null;
       this.guestConns = new Map(); // peerId -> { conn, slot }
       this._joinTimer = null;
+      this._onVisibilityBound = () => this._handleVisibilityReturn();
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', this._onVisibilityBound);
+      }
+      if (typeof global.addEventListener === 'function') {
+        global.addEventListener('online', this._onVisibilityBound);
+      }
+    }
+
+    _handleVisibilityReturn() {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (this.peer && !this.peer.destroyed && this.peer.disconnected) {
+        try {
+          this.peer.reconnect();
+          if (this.handlers.onToast) {
+            this.handlers.onToast('通信サーバーへ再接続しました');
+          }
+        } catch (_) {}
+      }
     }
 
     _createPeer(id) {
@@ -31,10 +50,14 @@
       }
       return new global.Peer(id, {
         debug: 0,
+        pingInterval: 5000,
         config: {
+          iceCandidatePoolSize: 4,
           iceServers: [
             { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:stun1.l.google.com:19302' }
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
           ]
         }
       });
@@ -151,17 +174,24 @@
       });
     }
 
-    joinRoom(rawCode, playerName) {
+    joinRoom(rawCode, playerName, onProgress) {
       this.disconnect();
       const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (code.length !== 4) {
         return Promise.reject(new Error('4文字の部屋コードを入力してください。'));
       }
 
+      const report = (text) => {
+        if (typeof onProgress === 'function') onProgress(text);
+      };
+
       return new Promise((resolve, reject) => {
         let settled = false;
+        let stage = 'signaling';
+        let lastIceState = 'new';
         let peer;
         try {
+          report('通信サーバーに接続中...');
           peer = this._createPeer(undefined);
         } catch (err) {
           reject(err);
@@ -181,10 +211,18 @@
         };
 
         this._joinTimer = setTimeout(() => {
-          fail('接続がタイムアウトしました。コードを確認するか別の人がホストをお試しください。');
-        }, 12000);
+          if (stage === 'signaling') {
+            fail('通信サーバーへの接続がタイムアウトしました。電波状況をご確認ください。');
+          } else if (stage === 'ice') {
+            fail(`P2P接続がタイムアウトしました (${lastIceState})。4G/5G回線やWi-Fiの制限で直接通信がブロックされている可能性があります。`);
+          } else {
+            fail('ホストからの応答がありません。ホストが部屋画面を開いたままか確認してください。');
+          }
+        }, 18000);
 
         peer.on('open', () => {
+          stage = 'ice';
+          report(`部屋 ${code} へP2P接続中...`);
           const hostId = BMB.CONST.NET_PREFIX + code;
           const conn = peer.connect(hostId, {
             reliable: true,
@@ -192,7 +230,33 @@
           });
           this.hostConn = conn;
 
+          // Monitor ICE state to diagnose carrier NAT / firewall blocks
+          let iceWatched = false;
+          const watchIce = (tries) => {
+            if (settled || iceWatched) return;
+            const pc = conn.peerConnection;
+            if (!pc) {
+              if (tries < 20) setTimeout(() => watchIce(tries + 1), 150);
+              return;
+            }
+            iceWatched = true;
+            const updateIce = () => {
+              lastIceState = pc.iceConnectionState || lastIceState;
+              if (!settled && stage === 'ice') {
+                report(`部屋 ${code} へP2P接続中... (${lastIceState})`);
+                if (lastIceState === 'failed') {
+                  fail('P2P通信が回線側でブロックされました (ICE failed)。同じWi-Fiに繋ぐか、別の人がホストを試してください。');
+                }
+              }
+            };
+            pc.addEventListener('iceconnectionstatechange', updateIce);
+            updateIce();
+          };
+          setTimeout(() => watchIce(0), 50);
+
           conn.on('open', () => {
+            stage = 'handshake';
+            report('ホストの応答を待っています...');
             this._safeSend(conn, { type: 'hello', name: playerName || '' });
           });
 
