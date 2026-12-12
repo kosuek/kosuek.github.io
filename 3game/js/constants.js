@@ -34,7 +34,7 @@
 
     NET_PREFIX: 'bmb3/v1/',
     MQTT_BROKER: 'wss://broker.emqx.io:8084/mqtt',
-    SNAPSHOT_MS: 60,
+    SNAPSHOT_MS: 45,
 
     PLAYER_COLORS: ['#ef4444', '#3b82f6', '#eab308'],
     PLAYER_DARK: ['#b91c1c', '#1d4ed8', '#a16207'],

@@ -4,7 +4,7 @@
   "description": "3人のスマホで遊べるシンプルなリアルタイムボム対戦ゲーム",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "landscape",
   "background_color": "#f4f5f7",
   "theme_color": "#f4f5f7",
   "icons": [

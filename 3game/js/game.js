@@ -31,6 +31,8 @@
         { dir: null, bombSeq: 0, lastProcessedBombSeq: 0 }
       ];
       this.grid = [];
+      this.gridVer = 0;
+      this.dirtyNet = false;
       this.hiddenItems = new Map();
       this.players = [];
       this.bombs = [];
@@ -77,6 +79,7 @@
 
       this._generateMap();
       this._buildCrushPath();
+      this.dirtyNet = true;
 
       // Rotate spawn points each round for fairness
       this.players = this.playerConfigs.map((cfg, idx) => {
@@ -101,6 +104,7 @@
       const C = BMB.CONST;
       const size = C.GRID_SIZE;
       this.grid = Array.from({ length: size }, () => new Array(size).fill(C.TILE_EMPTY));
+      this.gridVer += 1;
 
       // Safe tiles around the 3 spawns
       const safeSet = new Set();
@@ -176,8 +180,9 @@
 
     _pushEvent(type) {
       this.eventSeq += 1;
+      this.dirtyNet = true;
       this.recentEvents.push({ seq: this.eventSeq, type });
-      if (this.recentEvents.length > 16) {
+      if (this.recentEvents.length > 6) {
         this.recentEvents.shift();
       }
     }
@@ -501,6 +506,7 @@
 
           if (tile === C.TILE_SOFT) {
             this.grid[ny][nx] = C.TILE_EMPTY;
+            this.gridVer += 1;
             spawnFlame(nx, ny, ray.kind);
             const key = `${nx},${ny}`;
             if (this.hiddenItems.has(key)) {
@@ -573,6 +579,8 @@
       if (!pt) return;
 
       this.grid[pt.y][pt.x] = C.TILE_CRUSH;
+      this.gridVer += 1;
+      this.dirtyNet = true;
       this.hiddenItems.delete(`${pt.x},${pt.y}`);
       this.items = this.items.filter((it) => !(it.x === pt.x && it.y === pt.y));
       this.bombs = this.bombs.filter((b) => !(b.x === pt.x && b.y === pt.y));
@@ -609,13 +617,15 @@
       this.phaseTimer = C.ROUND_NEXT_DELAY;
     }
 
-    getSnapshot() {
+    getSnapshot(includeGrid, includeNames) {
+      const wantGrid = includeGrid !== false;
+      const wantNames = includeNames !== false;
       const nextCrush =
         this.suddenDeathActive && this.nextCrushIndex < this.crushPath.length
           ? this.crushPath[this.nextCrushIndex]
           : null;
 
-      return {
+      const snap = {
         phase: this.phase,
         phaseTimer: Math.round(this.phaseTimer * 100) / 100,
         roundNumber: this.roundNumber,
@@ -627,31 +637,37 @@
         timeLeft: Math.round(this.timeLeft * 10) / 10,
         suddenDeath: this.suddenDeathActive,
         nextCrush,
-        grid: this.grid.map((row) => row.join('')).join('|'),
-        players: this.players.map((p) => ({
-          id: p.id,
-          name: p.name,
-          isBot: p.isBot,
-          x: Math.round(p.x * 100) / 100,
-          y: Math.round(p.y * 100) / 100,
-          f: p.facing,
-          a: p.alive ? 1 : 0,
-          m: p.moving ? 1 : 0,
-          mb: p.maxBombs,
-          r: p.range,
-          s: p.speedLevel
-        })),
-        bombs: this.bombs.map((b) => ({
-          id: b.id,
-          x: b.x,
-          y: b.y,
-          f: Math.round(b.fuse * 100) / 100
-        })),
+        gridVer: this.gridVer,
+        players: this.players.map((p) => {
+          const obj = {
+            id: p.id,
+            x: Math.round(p.x * 100) / 100,
+            y: Math.round(p.y * 100) / 100,
+            f: p.facing,
+            a: p.alive ? 1 : 0,
+            m: p.moving ? 1 : 0,
+            mb: p.maxBombs,
+            r: p.range,
+            s: p.speedLevel
+          };
+          if (wantNames) obj.name = p.name;
+          return obj;
+        }),
+        bombs: this.bombs.map((b) => {
+          let pb = 0;
+          for (const pid of b.passableBy) pb |= 1 << pid;
+          return {
+            id: b.id,
+            x: b.x,
+            y: b.y,
+            f: Math.round(b.fuse * 100) / 100,
+            pb
+          };
+        }),
         flames: this.flames.map((fl) => ({
           x: fl.x,
           y: fl.y,
-          t: Math.round(fl.timer * 100) / 100,
-          k: fl.kind
+          t: Math.round(fl.timer * 100) / 100
         })),
         items: this.items.map((it) => ({
           x: it.x,
@@ -660,6 +676,11 @@
         })),
         events: this.recentEvents
       };
+
+      if (wantGrid) {
+        snap.grid = this.grid.map((row) => row.join('')).join('|');
+      }
+      return snap;
     }
   }
 

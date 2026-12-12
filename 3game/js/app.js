@@ -20,6 +20,12 @@
       ];
 
       this.latestSnapshot = null;
+      this.cachedGrid = null;
+      this.cachedGridVer = -1;
+      this.cachedNames = BMB.CONST.PLAYER_NAMES.slice();
+      this.lastSentGridVer = -1;
+      this.broadcastCount = 0;
+      this.hudCache = { timer: '', hurry: null, players: ['', '', ''], stats: '' };
       this.lastEventSeq = 0;
       this.rafId = null;
       this.lastFrameTime = 0;
@@ -43,6 +49,7 @@
         onGuestHello: (conn, name) => this._handleGuestHello(conn, name),
         onGuestReady: () => this._broadcastLobby(),
         onGuestInput: (slot, dir, bombSeq) => this._handleGuestInput(slot, dir, bombSeq),
+        onSyncRequest: () => { this.lastSentGridVer = -1; },
         onGuestDisconnect: (slot) => this._handleGuestDisconnect(slot),
         onLobbyUpdate: (data) => this._handleLobbyUpdate(data),
         onMatchStart: (data) => this._handleMatchStart(data),
@@ -196,11 +203,19 @@
         }
       });
 
-      global.addEventListener('resize', () => {
+      const onResize = () => {
         if (this.el.screenGame.classList.contains('active')) {
           this.renderer.resize();
+          // Follow-up resize for iOS Safari after orientation animation settles
+          setTimeout(() => {
+            if (this.el.screenGame.classList.contains('active')) {
+              this.renderer.resize();
+            }
+          }, 180);
         }
-      });
+      };
+      global.addEventListener('resize', onResize);
+      global.addEventListener('orientationchange', onResize);
     }
 
     _checkUrlRoomParam() {
@@ -523,12 +538,16 @@
       });
 
       this.lastEventSeq = 0;
+      this.lastSentGridVer = -1;
+      this.broadcastCount = 0;
+      this.hudCache = { timer: '', hurry: null, players: ['', '', ''], stats: '' };
       this.prevSuddenDeath = false;
       this.prevPhase = 'countdown';
       this.hurryBannerUntil = 0;
       this.goBannerUntil = 0;
       this.engine.resetMatch(configs, this.winTarget);
-      this.latestSnapshot = this.engine.getSnapshot();
+      this.latestSnapshot = this.engine.getSnapshot(true, true);
+      this.lastSentGridVer = this.latestSnapshot.gridVer;
       this.renderer.resetSmoothing();
       this.controls.reset();
       this.controls.setEnabled(true);
@@ -538,7 +557,10 @@
       this._updateHud(this.latestSnapshot);
 
       if (this.mode === 'host') {
-        this.net.broadcast({ type: 'start', data: { winTarget: this.winTarget } });
+        this.net.broadcast({
+          type: 'start',
+          data: { winTarget: this.winTarget, names: configs.map((c) => c.name) }
+        });
         this.net.broadcast({ type: 'state', data: this.latestSnapshot });
       }
 
@@ -547,8 +569,14 @@
 
     _handleMatchStart(data) {
       this.winTarget = (data && data.winTarget) || 2;
+      if (data && Array.isArray(data.names)) {
+        this.cachedNames = data.names.slice();
+      }
       this.lastEventSeq = 0;
       this.latestSnapshot = null;
+      this.cachedGrid = null;
+      this.cachedGridVer = -1;
+      this.hudCache = { timer: '', hurry: null, players: ['', '', ''], stats: '' };
       this.prevSuddenDeath = false;
       this.prevPhase = 'countdown';
       this.hurryBannerUntil = 0;
@@ -604,6 +632,30 @@
     }
 
     _handleStateSnapshot(snap) {
+      if (!snap) return;
+      // Merge delta grid & cached player names
+      if (snap.grid) {
+        this.cachedGrid = snap.grid;
+        this.cachedGridVer = snap.gridVer;
+      } else {
+        if (snap.gridVer !== undefined && snap.gridVer !== this.cachedGridVer) {
+          this.net.sendSyncRequest();
+        }
+        if (this.cachedGrid) {
+          snap.grid = this.cachedGrid;
+          snap.gridVer = this.cachedGridVer;
+        }
+      }
+      if (Array.isArray(snap.players)) {
+        for (let i = 0; i < snap.players.length; i++) {
+          const p = snap.players[i];
+          if (p.name) {
+            this.cachedNames[p.id] = p.name;
+          } else {
+            p.name = this.cachedNames[p.id] || BMB.CONST.PLAYER_NAMES[p.id];
+          }
+        }
+      }
       this.latestSnapshot = snap;
       this._processSnapshotEvents(snap);
       this._updateHud(snap);
@@ -641,19 +693,38 @@
 
         if (this.mode === 'host' || this.mode === 'solo') {
           this.engine.step(dt);
-          const snap = this.engine.getSnapshot();
+          const snap = this.engine.getSnapshot(true, true);
           this.latestSnapshot = snap;
           this._processSnapshotEvents(snap);
           this._updateHud(snap);
 
-          if (this.mode === 'host' && now - this.lastBroadcastTime >= BMB.CONST.SNAPSHOT_MS) {
-            this.lastBroadcastTime = now;
-            this.net.broadcast({ type: 'state', data: snap });
+          if (this.mode === 'host') {
+            const elapsedSinceSend = now - this.lastBroadcastTime;
+            const urgent = this.engine.dirtyNet && elapsedSinceSend >= 16;
+            if (urgent || elapsedSinceSend >= BMB.CONST.SNAPSHOT_MS) {
+              this.lastBroadcastTime = now;
+              this.engine.dirtyNet = false;
+              this.broadcastCount += 1;
+              const isKeyframe = this.broadcastCount % 25 === 0;
+              const needGrid = isKeyframe || this.engine.gridVer !== this.lastSentGridVer;
+              const netSnap = needGrid || isKeyframe
+                ? this.engine.getSnapshot(needGrid, isKeyframe)
+                : this.engine.getSnapshot(false, false);
+              if (needGrid) this.lastSentGridVer = this.engine.gridVer;
+              this.net.broadcast({ type: 'state', data: netSnap });
+            }
           }
         }
 
         if (this.latestSnapshot) {
-          this.renderer.render(this.latestSnapshot, this.mySlot, now / 1000);
+          this.renderer.render(
+            this.latestSnapshot,
+            this.mySlot,
+            now / 1000,
+            dt,
+            this.mode === 'guest',
+            this.controls.activeDir
+          );
           this._updateBanners(this.latestSnapshot, now);
         }
 
@@ -670,19 +741,26 @@
       }
     }
 
-    // ===== HUD & OVERLAYS =====
+    // ===== HUD & OVERLAYS (DOM-diffed to avoid mobile reflow overhead) =====
     _updateHud(snap) {
       if (!snap) return;
       const C = BMB.CONST;
 
-      // Timer
+      // Timer (only mutate DOM when second changes)
       const sec = Math.ceil(snap.timeLeft);
       const mm = String(Math.floor(sec / 60)).padStart(2, '0');
       const ss = String(sec % 60).padStart(2, '0');
-      this.el.hudTimer.textContent = `${mm}:${ss}`;
-      this.el.hudTimer.classList.toggle('hurry', snap.suddenDeath);
+      const timerStr = `${mm}:${ss}`;
+      if (this.hudCache.timer !== timerStr) {
+        this.hudCache.timer = timerStr;
+        this.el.hudTimer.textContent = timerStr;
+      }
+      if (this.hudCache.hurry !== snap.suddenDeath) {
+        this.hudCache.hurry = snap.suddenDeath;
+        this.el.hudTimer.classList.toggle('hurry', snap.suddenDeath);
+      }
 
-      // Player pills (create once or update cleanly)
+      // Create 3 player pills once
       if (this.el.hudPlayers.children.length !== 3) {
         this.el.hudPlayers.innerHTML = '';
         for (let i = 0; i < 3; i++) {
@@ -699,32 +777,37 @@
         }
       }
 
-      snap.players.forEach((p, idx) => {
+      const target = snap.winTarget || 2;
+      for (let idx = 0; idx < snap.players.length; idx++) {
+        const p = snap.players[idx];
+        const w = (snap.wins && snap.wins[idx]) || 0;
+        const sig = `${p.name}|${p.a}|${w}|${target}|${idx === this.mySlot ? 1 : 0}`;
+        if (this.hudCache.players[idx] === sig) continue;
+        this.hudCache.players[idx] = sig;
+
         const pill = this.el.hudPlayers.children[idx];
-        if (!pill) return;
+        if (!pill) continue;
         pill.classList.toggle('me', idx === this.mySlot);
         pill.classList.toggle('dead', !p.a);
-        const nameEl = pill.querySelector('.hud-pill-name');
-        const winsEl = pill.querySelector('.hud-pill-wins');
-        nameEl.textContent = p.name;
+        pill.querySelector('.hud-pill-name').textContent = p.name;
 
-        const target = snap.winTarget || 2;
-        const w = (snap.wins && snap.wins[idx]) || 0;
         let pipsHtml = '';
         for (let k = 0; k < target; k++) {
           pipsHtml += `<span class="win-pip ${k < w ? 'filled' : ''}"></span>`;
         }
-        if (winsEl.innerHTML !== pipsHtml) {
-          winsEl.innerHTML = pipsHtml;
-        }
-      });
+        pill.querySelector('.hud-pill-wins').innerHTML = pipsHtml;
+      }
 
       // Local player stats strip
       const me = snap.players[this.mySlot];
       if (me) {
-        this.el.statBombs.textContent = me.mb;
-        this.el.statFire.textContent = me.r;
-        this.el.statSpeed.textContent = me.s;
+        const statSig = `${me.mb}|${me.r}|${me.s}`;
+        if (this.hudCache.stats !== statSig) {
+          this.hudCache.stats = statSig;
+          this.el.statBombs.textContent = me.mb;
+          this.el.statFire.textContent = me.r;
+          this.el.statSpeed.textContent = me.s;
+        }
       }
     }
 

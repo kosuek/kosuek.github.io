@@ -177,6 +177,12 @@
             this.handlers.onGuestInput(entry.slot, msg.dir, msg.bombSeq);
           }
         }
+      } else if (msg.type === 'sync_req') {
+        const entry = this.guestMap.get(cid);
+        if (entry) {
+          entry.lastSeen = Date.now();
+          if (this.handlers.onSyncRequest) this.handlers.onSyncRequest();
+        }
       } else if (msg.type === 'ping') {
         const entry = this.guestMap.get(cid);
         if (entry) {
@@ -342,6 +348,12 @@
       if (this.role !== 'host' || !this.roomCode) return;
       const topics = this._topics(this.roomCode);
       this._publish(topics.h2c, msg);
+    }
+
+    sendSyncRequest() {
+      if (this.role !== 'guest' || !this.roomCode || !this.cid) return;
+      const topics = this._topics(this.roomCode);
+      this._publish(topics.c2h, { type: 'sync_req', cid: this.cid });
     }
 
     sendInput(dir, bombSeq) {
