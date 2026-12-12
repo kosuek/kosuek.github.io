@@ -16,7 +16,7 @@
     MAX_SPEED_LEVEL: 5,
     BASE_BOMBS: 1,
     MAX_BOMBS: 5,
-    BASE_RANGE: 2,
+    BASE_RANGE: 1,
     MAX_RANGE: 6,
 
     BOMB_FUSE: 2.35,

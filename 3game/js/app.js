@@ -11,6 +11,7 @@
       this.mySlot = 0;
       this.roomCode = null;
       this.winTarget = 2;
+      this.preferLandscape = true;
 
       // 3 lobby slots: { type: 'human'|'bot'|'empty', name, peerId }
       this.slots = [
@@ -232,19 +233,25 @@
       });
 
       const onResize = () => {
-        // If phone physically rotated into real landscape, release CSS 90deg rotation so it never double-rotates
-        if (document.body.classList.contains('force-landscape') && global.innerWidth > global.innerHeight) {
-          document.body.classList.remove('force-landscape');
-        }
-        if (document.body.classList.contains('force-portrait') && global.innerWidth < global.innerHeight) {
-          document.body.classList.remove('force-portrait');
-        }
+        this._applyPreferredOrientation();
         this._syncViewButtons();
         this._scheduleCanvasResize();
       };
       global.addEventListener('resize', onResize);
       global.addEventListener('orientationchange', onResize);
+      this._applyPreferredOrientation();
       this._syncViewButtons();
+    }
+
+    _applyPreferredOrientation() {
+      const physicalPortrait = global.innerWidth < global.innerHeight;
+      if (this.preferLandscape) {
+        document.body.classList.remove('force-portrait');
+        document.body.classList.toggle('force-landscape', physicalPortrait);
+      } else {
+        document.body.classList.remove('force-landscape');
+        document.body.classList.toggle('force-portrait', !physicalPortrait);
+      }
     }
 
     _scheduleCanvasResize() {
@@ -301,9 +308,9 @@
       const isLand = this._isEffectiveLandscape();
       if (!isLand) {
         // Switch to Landscape
-        document.body.classList.remove('force-portrait');
+        this.preferLandscape = true;
+        this._applyPreferredOrientation();
         if (global.innerWidth < global.innerHeight) {
-          document.body.classList.add('force-landscape');
           // Try native orientation lock if allowed (e.g. Android fullscreen)
           if (global.screen && global.screen.orientation && typeof global.screen.orientation.lock === 'function') {
             try {
@@ -315,15 +322,13 @@
         }
       } else {
         // Switch to Portrait
-        document.body.classList.remove('force-landscape');
+        this.preferLandscape = false;
         if (global.screen && global.screen.orientation && typeof global.screen.orientation.unlock === 'function') {
           try {
             global.screen.orientation.unlock();
           } catch (_) {}
         }
-        if (global.innerWidth >= global.innerHeight) {
-          document.body.classList.add('force-portrait');
-        }
+        this._applyPreferredOrientation();
       }
       this._syncViewButtons();
       this._scheduleCanvasResize();
