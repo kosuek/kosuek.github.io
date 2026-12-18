@@ -1,7 +1,7 @@
 {
-  "name": "AETHER PATCH — Ambient Idle",
+  "name": "AETHER PATCH — 4/8-Bar Loop Builder",
   "short_name": "AetherPatch",
-  "description": "Evolve a single sine wave into an infinite generative ambient modular symphony.",
+  "description": "Evolve a pure sine tone into a 4/8-bar ambient groove with chords, drums, bass, melody, and space FX.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

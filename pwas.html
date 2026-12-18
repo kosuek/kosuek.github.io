@@ -4,12 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PWAギャラリー | kosukeのアプリ</title>
-  <meta name="description" content="kosukeが作ったPWAを一覧で紹介・検索・タグ絞り込みできるポータルページです。" />
+  <meta name="description" content="kosukeが作ったPWAやWebアプリを一覧で紹介・検索・タグ絞り込みできるポータルページです。" />
   <meta property="og:title" content="PWAギャラリー | kosukeのアプリ" />
-  <meta property="og:description" content="作成したPWAを一覧で紹介・検索・タグ絞り込みできるポータルページ。" />
+  <meta property="og:description" content="作成したPWAやWebアプリを一覧で紹介・検索・タグ絞り込みできるポータルページ。" />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="./og.png" />
   <meta name="theme-color" content="#0d6efd" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%230d6efd'/%3E%3Crect x='24' y='24' width='34' height='34' rx='8' fill='%23fff'/%3E%3Crect x='70' y='24' width='34' height='34' rx='8' fill='%23fff'/%3E%3Crect x='24' y='70' width='34' height='34' rx='8' fill='%23fff'/%3E%3Crect x='70' y='70' width='34' height='34' rx='8' fill='%23cfe2ff'/%3E%3C/svg%3E" />
 
   <!-- Bootstrap 5.3 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
@@ -37,6 +37,7 @@
     .app-icon {
       width: 56px; height: 56px; border-radius: 14px; object-fit: cover; background:#e9ecef;
       border: 1px solid rgba(0,0,0,.06);
+      flex-shrink: 0;
     }
     .muted { color: #6c757d; }
     .footer { color: #6c757d; }
@@ -63,7 +64,7 @@
         <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
           <li class="nav-item"><a class="nav-link" href="#apps">アプリ一覧</a></li>
           <li class="nav-item"><a class="nav-link" href="#about">このページについて</a></li>
-          <li class="nav-item"><a class="nav-link" href="#contact">お問い合わせ</a></li>
+          <li class="nav-item"><a class="nav-link" href="https://github.com/kosuek/kosuek.github.io" target="_blank" rel="noopener"><i class="bi bi-github me-1"></i>GitHub</a></li>
         </ul>
       </div>
     </div>
@@ -74,8 +75,8 @@
     <div class="container">
       <div class="row align-items-center g-4">
         <div class="col-lg-7">
-          <h1 class="display-6 fw-bold mb-3">作ったPWA</h1>
-          <p class="lead text-secondary mb-4">生活・教会・ユーティリティなど、kosuke制作のPWAコレクション。検索・タグで絞り込み、デモとGitHubにすぐ飛べます。</p>
+          <h1 class="display-6 fw-bold mb-3">作ったPWA & Webアプリ</h1>
+          <p class="lead text-secondary mb-4">音楽・ゲーム・生活・教会・ユーティリティなど、kosuke制作のWebアプリコレクション。検索やタグで絞り込んで、すぐ開けます。</p>
           <div class="d-flex flex-wrap gap-2">
             <a href="#apps" class="btn btn-primary btn-lg"><i class="bi bi-lightning-charge-fill me-2"></i>今すぐ探す</a>
             <a href="#about" class="btn btn-outline-primary btn-lg"><i class="bi bi-info-circle me-2"></i>使い方を見る</a>
@@ -85,14 +86,14 @@
         <div class="col-lg-5">
           <div class="p-4 bg-white rounded-4 border h-100">
             <div class="d-flex align-items-center gap-3 mb-3">
-              <img src="./icons/apphub.png" alt="AppHub" class="app-icon"/>
+              <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230d6efd'/%3E%3Crect x='26' y='26' width='32' height='32' rx='8' fill='%23fff'/%3E%3Crect x='70' y='26' width='32' height='32' rx='8' fill='%23fff'/%3E%3Crect x='26' y='70' width='32' height='32' rx='8' fill='%23fff'/%3E%3Crect x='70' y='70' width='32' height='32' rx='8' fill='%239ec5fe'/%3E%3C/svg%3E" alt="AppHub" class="app-icon"/>
               <div>
-                <div class="small text-secondary">Current build</div>
-                <div class="fw-bold">v1.0.0 • <span id="today"></span></div>
+                <div class="small text-secondary">kosuek.github.io</div>
+                <div class="fw-bold"><span id="appCount">0</span> アプリ公開中 • <span id="today"></span></div>
               </div>
             </div>
             <ul class="list-unstyled mb-0 small text-secondary">
-              <li class="mb-1"><i class="bi bi-check2-circle text-success me-1"></i> PWA（マニフェスト/Service Worker）準備済</li>
+              <li class="mb-1"><i class="bi bi-check2-circle text-success me-1"></i> PWA対応アプリはホーム画面追加OK</li>
               <li class="mb-1"><i class="bi bi-check2-circle text-success me-1"></i> レスポンシブ・モバイル最適化</li>
               <li class="mb-1"><i class="bi bi-check2-circle text-success me-1"></i> タグ・テキストで瞬時に絞込</li>
             </ul>
@@ -105,17 +106,19 @@
   <!-- FILTERS -->
   <section id="apps" class="py-5">
     <div class="container">
-      <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-3 mb-3">
+      <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center gap-3 mb-4">
         <div class="input-group input-group-lg">
           <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
           <input id="q" type="search" class="form-control" placeholder="アプリ名・説明・タグで検索…" />
         </div>
-        <div class="d-flex flex-wrap gap-2">
+        <div id="filterChips" class="d-flex flex-wrap gap-2 flex-shrink-0">
           <button class="btn filter-chip active" data-tag="all"><i class="bi bi-ui-checks-grid me-1"></i>すべて</button>
+          <button class="btn filter-chip" data-tag="音楽">音楽</button>
+          <button class="btn filter-chip" data-tag="ゲーム">ゲーム</button>
           <button class="btn filter-chip" data-tag="記録">記録</button>
           <button class="btn filter-chip" data-tag="ユーティリティ">ユーティリティ</button>
-          <button class="btn filter-chip" data-tag="教会">教会</button>
           <button class="btn filter-chip" data-tag="交通">交通</button>
+          <button class="btn filter-chip" data-tag="教会">教会</button>
         </div>
       </div>
 
@@ -133,21 +136,12 @@
   <section id="about" class="py-5 bg-white border-top">
     <div class="container">
       <h2 class="h4 fw-bold mb-3">このページについて</h2>
-      <p class="mb-2">このページは、kosukeがこれまでに作ったPWA（Progressive Web App）を見やすくまとめたポータルです。各カードから <span class="fw-semibold">デモ（公開URL）</span> と <span class="fw-semibold">GitHub</span> へ移動できます。</p>
+      <p class="mb-2">このページは、kosukeがこれまでに作ったPWA（Progressive Web App）やミニWebアプリをまとめたポータルです。各カードから <span class="fw-semibold">アプリを開く</span> と <span class="fw-semibold">GitHub</span> へ移動できます。</p>
       <ul>
         <li>タグでの絞り込み、テキスト検索に対応</li>
         <li>カードの順序は <code>apps</code> 配列の並び順で制御</li>
-        <li>アイコン画像は <code>icon</code> プロパティ（正方形推奨）</li>
+        <li>新しいアプリを追加するには <code>pwas.html</code> の <code>apps</code> 配列に1項目足すだけ</li>
       </ul>
-      <div class="alert alert-info">新しいアプリを追加するには、下の <code>// apps</code> 配列にオブジェクトを1行足すだけです。</div>
-    </div>
-  </section>
-
-  <!-- CONTACT -->
-  <section id="contact" class="py-5">
-    <div class="container">
-      <h2 class="h4 fw-bold mb-3">お問い合わせ</h2>
-      <p class="mb-1">不具合のご連絡や改善要望は、各GitHub Issuesをご利用ください。直接の連絡が必要な場合は、ページ下部の連絡先リンクからお願いします。</p>
     </div>
   </section>
 
@@ -157,6 +151,7 @@
       <div class="d-flex align-items-center gap-3">
         <a class="link-secondary" href="#apps"><i class="bi bi-grid"></i> 一覧</a>
         <a class="link-secondary" href="#about"><i class="bi bi-info-circle"></i> 使い方</a>
+        <a class="link-secondary" href="https://github.com/kosuek/kosuek.github.io" target="_blank" rel="noopener"><i class="bi bi-github"></i> GitHub</a>
       </div>
     </div>
   </footer>
@@ -179,9 +174,9 @@
           <p class="text-secondary flex-grow-1 app-desc"></p>
           <div class="d-flex flex-wrap gap-1 mb-3 app-tags"></div>
           <div class="d-flex gap-2 flex-wrap">
-            <a class="btn btn-primary btn-sm app-demo" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i>デモ</a>
+            <a class="btn btn-primary btn-sm app-demo" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i>開く</a>
+            <a class="btn btn-outline-primary btn-sm app-info d-none" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text me-1"></i>紹介ページ</a>
             <a class="btn btn-outline-secondary btn-sm app-github" target="_blank" rel="noopener"><i class="bi bi-github me-1"></i>GitHub</a>
-            <a class="btn btn-outline-primary btn-sm app-install d-none" target="_blank" rel="noopener"><i class="bi bi-phone me-1"></i>ホームに追加</a>
           </div>
         </div>
       </div>
@@ -189,63 +184,132 @@
   </template>
 
   <script>
+    const REPO = "https://github.com/kosuek/kosuek.github.io";
+
+    const ICONS = {
+      coffee: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23f7f3ee'/%3E%3Cpath fill='%236f4e37' d='M24 44h64v32a28 28 0 0 1-28 28H52a28 28 0 0 1-28-28V44zm64 8h8a12 12 0 0 1 0 24h-8v-8h8a4 4 0 0 0 0-8h-8v-8zM20 108h72v8H20v-8z'/%3E%3C/svg%3E",
+      mail: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23121212'/%3E%3Cpath fill='%230d6efd' d='M16 32h96v56a12 12 0 0 1-12 12H28a12 12 0 0 1-12-12V32z'/%3E%3Cpath fill='%23fff' d='M20 34l44 33 44-33z'/%3E%3C/svg%3E",
+      takkyu: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%230b1020'/%3E%3Ccircle cx='56' cy='54' r='28' fill='%23ef476f'/%3E%3Crect x='66' y='74' width='14' height='30' rx='6' transform='rotate(-35 66 74)' fill='%23ffb020'/%3E%3Ccircle cx='96' cy='40' r='10' fill='%23fff'/%3E%3C/svg%3E",
+      rice: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23ecfdf5'/%3E%3Cpath fill='%2316a34a' d='M24 68h80a40 40 0 0 1-80 0z'/%3E%3Cpath fill='%23fff' d='M32 64c4-18 18-28 32-28s28 10 32 28H32z'/%3E%3C/svg%3E",
+      chat: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23eef2ff'/%3E%3Cpath fill='%234f46e5' d='M24 32h80a12 12 0 0 1 12 12v40a12 12 0 0 1-12 12H56l-24 16V96h-8a12 12 0 0 1-12-12V44a12 12 0 0 1 12-12z'/%3E%3Ccircle cx='48' cy='64' r='6' fill='%23fff'/%3E%3Ccircle cx='64' cy='64' r='6' fill='%23fff'/%3E%3Ccircle cx='80' cy='64' r='6' fill='%23fff'/%3E%3C/svg%3E",
+      church: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23fff8e6'/%3E%3Cpath fill='%23d97706' d='M60 16h8v12h12v8H68v14l36 26v36H24V76l36-26V36H48v-8h12V16zm-8 96h24V84a12 12 0 0 0-24 0v28z'/%3E%3C/svg%3E",
+      bible: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23ecfdf5'/%3E%3Cpath fill='%23059669' d='M32 20h64a8 8 0 0 1 8 8v72a8 8 0 0 1-8 8H32a12 12 0 0 1-12-12V32a12 12 0 0 1 12-12zm28 16v12H48v8h12v24h8V56h12v-8H68V36h-8zm-28 56a4 4 0 0 0 0 8h64v-8H32z'/%3E%3C/svg%3E",
+      memo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23f1f5f9'/%3E%3Crect x='28' y='20' width='72' height='88' rx='10' fill='%23475569'/%3E%3Crect x='42' y='40' width='44' height='8' rx='4' fill='%23fff'/%3E%3Crect x='42' y='58' width='44' height='8' rx='4' fill='%23cbd5e1'/%3E%3Crect x='42' y='76' width='28' height='8' rx='4' fill='%23cbd5e1'/%3E%3C/svg%3E",
+      fallback: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Crect width='100%25' height='100%25' fill='%23e9ecef'/%3E%3C/svg%3E"
+    };
+
     // ========= 設定（ここだけ編集すればOK） =========
-    /**
-     * アプリ配列
-     * - title: アプリ名
-     * - subtitle: 短い補足
-     * - desc: 説明文（1〜2文）
-     * - tags: ["記録","ユーティリティ","教会","交通" など]
-     * - demo: 公開URL（GitHub Pages など）
-     * - github: リポジトリURL
-     * - icon: 56x56 以上の正方形推奨
-     * - pwa: true/false（バッジ表示用）
-     * - wip: true/false（WIPバッジ表示）
-     */
     const apps = [
       {
-        title: "coffee counter ☕",
-        subtitle: "コーヒー杯数トラッカー",
-        desc: "1日のコーヒー杯数をワンタップで記録。PWA対応でオフラインでも使えます。",
-        tags: ["記録", "ユーティリティ"],
-        demo: "#TODO-coffee-demo",
-        github: "#TODO-coffee-repo",
-        icon: "./icons/coffee.png",
+        title: "AETHER PATCH",
+        subtitle: "4/8-Bar Loop Builder",
+        desc: "純粋なサイン波からコード・ドラム・ベース・メロディ・空間FXを重ねてアンビエントグルーヴを育てる音楽PWA。",
+        tags: ["音楽", "ゲーム"],
+        demo: "./aeterpatch/",
+        github: `${REPO}/tree/master/aeterpatch`,
+        icon: "./aeterpatch/icon.svg",
         pwa: true,
         wip: false,
       },
       {
-        title: "行き帰りメール",
-        subtitle: "家に帰るメール作成",
-        desc: "定型文をワンタップで作成・共有。PWAで素早く立ち上がり。",
-        tags: ["ユーティリティ"],
-        demo: "#TODO-ikikaeri-demo",
-        github: "#TODO-ikikaeri-repo",
-        icon: "./icons/mail.png",
+        title: "BOMB3",
+        subtitle: "3人対戦ボムゲーム",
+        desc: "3人のスマホで遊べるシンプルなリアルタイムボム対戦ゲーム。Bot対戦にも対応。",
+        tags: ["ゲーム"],
+        demo: "./3game/",
+        github: `${REPO}/tree/master/3game`,
+        icon: "./3game/icon.svg",
         pwa: true,
+        wip: false,
+      },
+      {
+        title: "coffee counter ☕",
+        subtitle: "コーヒー杯数トラッカー",
+        desc: "1日のコーヒー杯数と時刻をワンタップで記録。上限到達アラートで飲みすぎを防ぎます。",
+        tags: ["記録", "ユーティリティ"],
+        demo: "./coffeecount.html",
+        info: "./coffee-lp.html",
+        github: `${REPO}/blob/master/coffeecount.html`,
+        icon: ICONS.coffee,
+        pwa: true,
+        wip: false,
+      },
+      {
+        title: "帰り道メール",
+        subtitle: "JR勝田発→大甕着 帰宅連絡",
+        desc: "現在時刻から次に乗れる便をネオンハイライト。タップ一発で帰宅連絡メールを起動できます。",
+        tags: ["ユーティリティ", "交通"],
+        demo: "./kaeru.html",
+        github: `${REPO}/blob/master/kaeru.html`,
+        icon: ICONS.mail,
+        pwa: false,
+        wip: false,
+      },
+      {
+        title: "卓球スコア & サーブ表示",
+        subtitle: "卓球スコアボード",
+        desc: "得点カウントとサーブ権の自動切り替えに対応した卓球用スコアボードPWA。",
+        tags: ["記録", "ゲーム"],
+        demo: "./takkyu/",
+        github: `${REPO}/tree/master/takkyu`,
+        icon: ICONS.takkyu,
+        pwa: true,
+        wip: false,
+      },
+      {
+        title: "お米共同購入計算ツール",
+        subtitle: "精米単価・送料の割り勘計算",
+        desc: "白米・胚芽米・玄米ごとの単価と送料合計から、メンバーごとの支払額を自動計算します。",
+        tags: ["ユーティリティ"],
+        demo: "./tokiwamai.html",
+        github: `${REPO}/blob/master/tokiwamai.html`,
+        icon: ICONS.rice,
+        pwa: false,
+        wip: false,
+      },
+      {
+        title: "Gemini 壁打ちルーム",
+        subtitle: "AIチャット・壁打ちメモ",
+        desc: "Gemini APIと連携してアイデア出しや思考整理ができる壁打ちチャットアプリ。",
+        tags: ["ユーティリティ"],
+        demo: "./kabeuchi/",
+        github: `${REPO}/tree/master/kabeuchi`,
+        icon: ICONS.chat,
+        pwa: false,
+        wip: true,
+      },
+      {
+        title: "bible read",
+        subtitle: "聖書通読スケジュール",
+        desc: "旧約・新約やRMM Daily Breadの通読コースに合わせて日々の聖書箇所を管理。",
+        tags: ["教会", "記録"],
+        demo: "./bibleread.html",
+        github: `${REPO}/blob/master/bibleread.html`,
+        icon: ICONS.bible,
+        pwa: false,
         wip: false,
       },
       {
         title: "ひたち光教会アプリ",
         subtitle: "聖歌表示・説教音声再生",
-        desc: "教会向けに聖歌の歌詞表示と説教音声再生を統合。PWAでスマホ利用を最適化。",
+        desc: "教会向けに聖歌の歌詞表示と説教音声再生をまとめたモバイル向けページ。",
         tags: ["教会"],
-        demo: "#TODO-hhc-demo",
-        github: "#TODO-hhc-repo",
-        icon: "./icons/church.png",
-        pwa: true,
+        demo: "./kashi/",
+        github: `${REPO}/tree/master/kashi`,
+        icon: ICONS.church,
+        pwa: false,
         wip: false,
       },
       {
-        title: "暗唱聖句トレーナー",
-        subtitle: "虫食い練習",
-        desc: "スプレッドシート連携の虫食い表示で、聖句の暗唱をサポート。",
-        tags: ["教会", "記録"],
-        demo: "#TODO-memory-demo",
-        github: "#TODO-memory-repo",
-        icon: "./icons/bible.png",
-        pwa: true,
-        wip: true,
+        title: "TiddlyWiki メモ",
+        subtitle: "個人用Wikiアーカイブ",
+        desc: "単一HTMLファイルで動作するTiddlyWikiベースの個人メモ。",
+        tags: ["記録"],
+        demo: "./memo.html",
+        github: `${REPO}/blob/master/memo.html`,
+        icon: ICONS.memo,
+        pwa: false,
+        wip: false,
       },
     ];
 
@@ -263,13 +327,36 @@
         node.querySelector('.app-title').textContent = app.title;
         node.querySelector('.app-sub').textContent = app.subtitle || '';
         node.querySelector('.app-desc').textContent = app.desc || '';
-        node.querySelector('.app-demo').href = app.demo || '#';
-        node.querySelector('.app-github').href = app.github || '#';
-        node.querySelector('img.app-icon').src = app.icon || 'data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"56\"><rect width=\"100%\" height=\"100%\" fill=\"%23e9ecef\"/></svg>';
+
+        const demoBtn = node.querySelector('.app-demo');
+        demoBtn.href = app.demo || '#';
+        if (!app.demo || app.demo.startsWith('#TODO')) {
+          demoBtn.classList.add('disabled');
+          demoBtn.removeAttribute('target');
+        }
+
+        const infoBtn = node.querySelector('.app-info');
+        if (app.info) {
+          infoBtn.href = app.info;
+          infoBtn.classList.remove('d-none');
+        }
+
+        const ghBtn = node.querySelector('.app-github');
+        ghBtn.href = app.github || '#';
+        if (!app.github || app.github.startsWith('#TODO')) {
+          ghBtn.classList.add('disabled');
+          ghBtn.removeAttribute('target');
+        }
+
+        const imgEl = node.querySelector('img.app-icon');
+        imgEl.src = app.icon || ICONS.fallback;
+        imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = ICONS.fallback; };
+
         node.querySelector('.badge-pwa').classList.toggle('d-none', !app.pwa);
         node.querySelector('.badge-wip').classList.toggle('d-none', !app.wip);
+
         const tagsWrap = node.querySelector('.app-tags');
-        (app.tags||[]).forEach(t => {
+        (app.tags || []).forEach(t => {
           const b = document.createElement('span');
           b.className = 'badge text-bg-light border text-secondary tag';
           b.textContent = t;
@@ -284,8 +371,8 @@
     const applyFilter = () => {
       const text = q.value.trim().toLowerCase();
       const filtered = apps.filter(a => {
-        const inTag = activeTag === 'all' || (a.tags||[]).includes(activeTag);
-        const hay = [a.title, a.subtitle, a.desc, ...(a.tags||[])].join(' ').toLowerCase();
+        const inTag = activeTag === 'all' || (a.tags || []).includes(activeTag);
+        const hay = [a.title, a.subtitle, a.desc, ...(a.tags || [])].join(' ').toLowerCase();
         const inText = text === '' || hay.includes(text);
         return inTag && inText;
       });
@@ -301,6 +388,7 @@
     }));
 
     // 初期化
+    document.getElementById('appCount').textContent = apps.length;
     document.getElementById('today').textContent = new Date().toLocaleDateString('ja-JP');
     document.getElementById('year').textContent = new Date().getFullYear();
     render(apps);

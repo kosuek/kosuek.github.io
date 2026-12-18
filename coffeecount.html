@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#6f4e37" />
   <title>coffee counter</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%23f7f3ee'/%3E%3Cpath fill='%236f4e37' d='M24 44h64v32a28 28 0 0 1-28 28H52a28 28 0 0 1-28-28V44zm64 8h8a12 12 0 0 1 0 24h-8v-8h8a4 4 0 0 0 0-8h-8v-8zM20 108h72v8H20v-8z'/%3E%3C/svg%3E" />
 
   <!-- Bootstrap 5 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -31,7 +33,6 @@
     #todayCount {
       line-height: 1;
       font-weight: 800;
-      /* 以前の display-5(約3rem) の3倍=9rem を上限にしつつ、画面幅で可変 */
       font-size: clamp(3rem, 12vw, 9rem);
       color: var(--coffee-accent);
       text-shadow: 0 1px 0 #fff2, 0 2px 6px #00000014;
@@ -65,7 +66,7 @@
     }
   </style>
 </head>
-<body class="fs-5"><!-- 全体の文字もやや大きめ -->
+<body class="fs-5">
 
   <main class="container py-4 app">
     <header class="mb-3">
@@ -83,14 +84,13 @@
       <div class="card-body">
         <div class="d-flex align-items-center gap-3 flex-wrap">
           <div id="todayCount">0</div>
-          <div class="text-muted fs-5">今日の合計杯数</div>
+          <div class="text-muted fs-5">杯飲んだ</div>
           <div class="ms-auto flex-grow-1" style="min-width:300px;">
             <div class="input-group input-group-lg">
               <span class="input-group-text">1日の上限</span>
               <input type="number" min="1" step="1" class="form-control" id="limitInput" aria-label="1日の上限">
               <button class="btn btn-outline-dark" id="saveLimitBtn">保存</button>
             </div>
-            <div class="form-text">上限到達で警告、超過でアラートします。</div>
           </div>
         </div>
       </div>
@@ -99,7 +99,7 @@
     <section class="card shadow-sm mb-3">
       <div class="card-body">
         <h2 class="h5 mb-3">飲んだ時間リスト</h2>
-        <ol id="timeList" class="list-group list-group-numbered"></ol>
+        <ul id="timeList" class="list-group mb-3"></ul>
         <p class="text-center text-muted small mt-3 mb-3" id="noDataHint" style="display:none;">まだ記録がありません。</p>
 
         <!-- クリア操作 -->
@@ -116,7 +116,7 @@
   <!-- 固定ボタン -->
   <div class="fixed-bottom fixed-bottom-wrap border-top">
     <div class="container app py-3">
-      <button id="addBtn" class="btn btn-coffee w-100 shadow">☕ コーヒーを飲んだ</button>
+      <button id="addBtn" class="btn btn-coffee w-100 shadow">☕飲んだ</button>
     </div>
   </div>
 
@@ -132,6 +132,7 @@
     // ====== フォーマッタ ======
     const fmtDate = new Intl.DateTimeFormat('ja-JP', { timeZone: TZ, dateStyle: 'long' });
     const fmtTime = new Intl.DateTimeFormat('ja-JP', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const fmtKey  = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 
     const elTodayStr = document.getElementById('todayStr');
     const elClock    = document.getElementById('nowClock');
@@ -147,16 +148,31 @@
     const elClearBtn = document.getElementById('clearBtn');
 
     // ====== Util ======
-    function todayKey() {
-      const now = new Date();
+    function legacyTodayKey(now) {
       const y = new Intl.DateTimeFormat('ja-JP', { timeZone: TZ, year: 'numeric' }).format(now);
       const m = new Intl.DateTimeFormat('ja-JP', { timeZone: TZ, month: '2-digit' }).format(now);
       const d = new Intl.DateTimeFormat('ja-JP', { timeZone: TZ, day: '2-digit' }).format(now);
       return `${y}-${m}-${d}`;
     }
+    function todayKey() {
+      return fmtKey.format(new Date()); // YYYY-MM-DD
+    }
     function loadLogs() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
-      catch { return {}; }
+      try {
+        const obj = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        // 旧形式キー（例: "2026年-12月-18日"）があれば新形式（"2026-12-18"）へ移行
+        const now = new Date();
+        const oldK = legacyTodayKey(now);
+        const newK = fmtKey.format(now);
+        if (oldK !== newK && Array.isArray(obj[oldK])) {
+          obj[newK] = [...(obj[newK] || []), ...obj[oldK]];
+          delete obj[oldK];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        }
+        return obj;
+      } catch {
+        return {};
+      }
     }
     function saveLogs(obj) { localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); }
     function getLimit() {
@@ -188,10 +204,12 @@
         elNoData.style.display = '';
       } else {
         elNoData.style.display = 'none';
-        for (const iso of [...rows].reverse()) {
+        for (let i = rows.length - 1; i >= 0; i--) {
+          const iso = rows[i];
+          const cupNum = i + 1;
           const li = document.createElement('li');
           li.className = 'list-group-item d-flex justify-content-between align-items-center';
-          li.innerHTML = `<span class="time-mono">${toJstTimeStr(iso)}</span><span class="badge text-bg-light">記録</span>`;
+          li.innerHTML = `<span class="time-mono">${toJstTimeStr(iso)}</span><span class="badge badge-coffee">${cupNum}杯目</span>`;
           elList.appendChild(li);
         }
       }
@@ -213,6 +231,8 @@
       } else if (n === limit) {
         showAlert(`上限 ${limit} 杯に達しました。以降は控えめに。`, 'warning');
         try { navigator.vibrate && navigator.vibrate([40, 30, 40]); } catch {}
+      } else {
+        elAlert.innerHTML = '';
       }
     }
     function render() {
@@ -240,7 +260,10 @@
         logs[key].pop();
         saveLogs(logs);
         render();
-        showAlert('直前の記録を削除しました。', 'secondary');
+        checkLimitAndAlert();
+        if (logs[key].length < getLimit()) {
+          showAlert('直前の記録を削除しました。', 'secondary');
+        }
       } else {
         showAlert('削除する記録がありません。', 'secondary');
       }
@@ -261,8 +284,10 @@
         return;
       }
       setLimit(v);
-      checkLimitAndAlert();
       showAlert(`上限を ${getLimit()} 杯に設定しました。`, 'success');
+      if (getTodayRecords().length >= getLimit()) {
+        checkLimitAndAlert();
+      }
     });
     elUndoBtn && elUndoBtn.addEventListener('click', undoLast);
     elClearBtn && elClearBtn.addEventListener('click', clearToday);
@@ -272,65 +297,26 @@
     setInterval(() => {
       renderDateHeader();
       const k = todayKey();
-      if (k !== lastKey) { lastKey = k; render(); }
+      if (k !== lastKey) { lastKey = k; render(); checkLimitAndAlert(); }
     }, 1000);
 
     // 初期描画
     render();
     checkLimitAndAlert();
 
-    // ====== ミニSW（オフライン対応） ======
-    if ('serviceWorker' in navigator) {
-      const swCode = `
-        const CACHE = 'coffee-mini-pwa-v2';
-        self.addEventListener('install', (e) => {
-          e.waitUntil((async () => {
-            const c = await caches.open(CACHE);
-            await c.addAll(['./']);
-            self.skipWaiting();
-          })());
-        });
-        self.addEventListener('activate', (e) => {
-          e.waitUntil((async () => {
-            const keys = await caches.keys();
-            await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
-            self.clients.claim();
-          })());
-        });
-        self.addEventListener('fetch', (e) => {
-          const req = e.request;
-          e.respondWith((async () => {
-            const cache = await caches.open(CACHE);
-            const cached = await cache.match(req, { ignoreSearch: true });
-            if (cached) return cached;
-            try {
-              const res = await fetch(req);
-              if (new URL(req.url).origin === location.origin && req.method === 'GET') {
-                cache.put(req, res.clone());
-              }
-              return res;
-            } catch {
-              const fallback = await cache.match('./');
-              return fallback || new Response('Offline', { status: 503, statusText: 'Offline' });
-            }
-          })());
-        });
-      `;
-      const blob = new Blob([swCode], { type: 'text/javascript' });
-      const swUrl = URL.createObjectURL(blob);
-      navigator.serviceWorker.register(swUrl).catch(console.warn);
-    }
-
     // ====== 簡易マニフェスト（色もコーヒー寄りに） ======
     (function injectManifest() {
+      const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='24' fill='%23f7f3ee'/%3E%3Cpath fill='%236f4e37' d='M24 44h64v32a28 28 0 0 1-28 28H52a28 28 0 0 1-28-28V44zm64 8h8a12 12 0 0 1 0 24h-8v-8h8a4 4 0 0 0 0-8h-8v-8zM20 108h72v8H20v-8z'/%3E%3C/svg%3E";
       const manifest = {
         name: "coffee counter",
         short_name: "coffee counter",
-        start_url: "./",
+        start_url: "./coffeecount.html",
         display: "standalone",
         background_color: "#f7f3ee",
         theme_color: "#6f4e37",
-        icons: []
+        icons: [
+          { src: iconSvg, sizes: "any", type: "image/svg+xml" }
+        ]
       };
       const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
       const mUrl = URL.createObjectURL(mBlob);

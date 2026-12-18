@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b0f19" />
-  <meta name="description" content="AETHER PATCH — Ambient Idle. Evolve a single sine tone into an infinite generative modular ambient symphony." />
+  <meta name="theme-color" content="#0a0e18" />
+  <meta name="description" content="AETHER PATCH — 4/8-Bar Loop Builder. Evolve a pure sine tone into a layered ambient groove with chords, drums, bass, melody, and space FX." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AETHER PATCH — Ambient Idle</title>
+  <title>AETHER PATCH — 4/8-Bar Loop Builder</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -15,33 +15,37 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- 1. Top Header: Resource Bar -->
-    <header class="resource-bar">
-      <div class="bar-left">
+    <!-- 1. Header Bar -->
+    <header class="header-bar">
+      <div class="header-left">
         <div class="brand">
           <span class="brand-dot" id="audioStatusLed"></span>
-          <div class="brand-text">
-            <h1 class="brand-title">AETHER PATCH</h1>
-            <span class="brand-sub">AMBIENT IDLE</span>
+          <h1 class="brand-title">AETHER PATCH</h1>
+        </div>
+        <button id="soundToggleBtn" class="sound-btn" type="button" aria-pressed="false">
+          <span class="sound-btn-icon" id="soundToggleIcon">▶</span>
+          <span id="soundToggleLabel">SOUND ON</span>
+        </button>
+      </div>
+
+      <div class="header-center">
+        <div class="resonance-top">
+          <div class="resonance-label-group">
+            <span class="resonance-title">RESONANCE</span>
+            <span class="stage-pill" id="stagePill">STAGE 0 / 7</span>
+          </div>
+          <div class="resonance-right-meta">
+            <span class="new-groove-badge hidden" id="newGrooveBadge">NEW GROOVE ×2</span>
+            <span class="next-unlock-text" id="nextUnlockText">NEXT: Basic Chords</span>
           </div>
         </div>
-      </div>
-
-      <div class="bar-center">
-        <div class="aether-readout" id="aetherReadout">
-          <span class="aether-gem" id="aetherGem" aria-hidden="true">◆</span>
-          <span class="aether-value" id="aetherValue">0</span>
-          <span class="aether-unit">AETHER</span>
-        </div>
-        <div class="rate-row">
-          <span class="aether-rate" id="aetherRate">+1.0 / sec</span>
-          <span class="rate-sep">·</span>
-          <span class="tap-rate" id="tapPowerBadge">+1 / tap</span>
-          <span class="mult-badge hidden" id="globalMultBadge">×2</span>
+        <div class="resonance-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="resonanceProgressBar">
+          <div class="resonance-fill" id="resonanceFill"></div>
+          <div class="resonance-shimmer"></div>
         </div>
       </div>
 
-      <div class="bar-right">
+      <div class="header-right">
         <div class="volume-control" title="Master Volume">
           <button id="muteBtn" class="icon-ctrl-btn" type="button" aria-label="Toggle Mute" aria-pressed="false">
             <svg class="icon-svg icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -77,58 +81,84 @@
       </div>
     </header>
 
-    <!-- 2. Main Stage: Auto-Patching Canvas & Oscilloscope -->
-    <main class="main-stage" id="mainStage">
-      <div class="patch-stage" id="patchStage">
-        <!-- SVG Auto-Patching Bezier Cables Layer -->
-        <svg class="cable-layer" id="cableLayer" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <filter id="cableGlow" x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <g id="cablesGroup"></g>
-        </svg>
+    <!-- Main Workspace (Visualizer + Timeline + Sound Parts) -->
+    <main class="workspace" id="workspace" data-stage="0">
+      <!-- 2. Visualizer Stage (Oscilloscope) -->
+      <section class="visualizer-stage" aria-label="Oscilloscope Visualizer">
+        <div class="scope-frame" id="scopeFrame">
+          <canvas id="scopeCanvas" class="scope-canvas"></canvas>
 
-        <!-- Responsive Modular Layout Grid -->
-        <div class="stage-grid" id="stageGrid" data-effect-cols="0">
-          <!-- Left Column: Sources (Core Oscillator + Rhythm Pulse) -->
-          <div class="rack-col rack-sources" id="rackSources"></div>
+          <!-- Top-left minimal live HUD -->
+          <div class="scope-hud-left">
+            <span class="hud-chip hud-bpm" id="hudBpm">92 BPM</span>
+            <span class="hud-chip hud-now" id="hudNow">C3 · 130.8 Hz</span>
+          </div>
 
-          <!-- Center Column: Unlocked Effects & Modulation (Filter, Reverb, LFO, Delay) -->
-          <div class="rack-col rack-effects hidden" id="rackEffects"></div>
+          <!-- Top-right loop counter -->
+          <div class="scope-hud-right">
+            <span class="hud-chip hud-loop" id="hudLoop">LOOP 1</span>
+          </div>
 
-          <!-- Right Column: Master Oscilloscope -->
-          <div class="rack-col rack-master" id="rackMaster"></div>
+          <!-- Unlock celebration toast inside visualizer -->
+          <div class="unlock-banner hidden" id="unlockBanner" role="status" aria-live="polite">
+            <span class="unlock-banner-tag" id="unlockBannerTag">UNLOCKED</span>
+            <span class="unlock-banner-title" id="unlockBannerTitle">Basic Chords</span>
+          </div>
         </div>
-      </div>
+
+        <!-- Stage 0 Only: Single-Tone Scale Selector + Prominent Frequency Display -->
+        <div class="sine-scale-bar" id="sineScaleBar">
+          <div class="sine-readout">
+            <span class="sine-wave-badge">
+              <svg viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7 C5 1, 9 1, 12 7 C15 13, 19 13, 22 7"/></svg>
+              SINE
+            </span>
+            <span class="sine-freq-display" id="sineFreqDisplay">C3 · 130.8 Hz</span>
+          </div>
+          <div class="scale-keys" id="scaleKeys" role="group" aria-label="Note Scale"></div>
+        </div>
+      </section>
+
+      <!-- 3. 4/8-Bar Loop Timeline -->
+      <section class="timeline-section" aria-label="Loop Timeline">
+        <div class="timeline-controls">
+          <div class="bar-length-toggle" role="group" aria-label="Loop Length">
+            <button id="bars4Btn" class="seg-btn active" type="button">4 BARS</button>
+            <button id="bars8Btn" class="seg-btn locked-btn" type="button" disabled>
+              <span>8 BARS</span>
+              <span class="lock-mini" id="bars8Lock">🔒</span>
+            </button>
+          </div>
+
+          <div class="preset-bar" id="presetBar" aria-label="Chord Progressions"></div>
+        </div>
+
+        <div class="bars-grid" id="barsGrid" data-bars="4"></div>
+      </section>
+
+      <!-- 4. Sound Parts Dock -->
+      <section class="parts-dock" id="partsDock" aria-label="Sound Parts">
+        <!-- Panels rendered dynamically according to unlocked stage -->
+      </section>
     </main>
-
-    <!-- 3. Bottom Shop Dock: Evolution Dock (Steps 1-9) -->
-    <section class="evolution-dock" aria-label="Evolution Upgrades">
-      <div class="dock-header">
-        <div class="dock-title-group">
-          <span class="dock-title">EVOLUTION</span>
-          <span class="dock-progress" id="dockProgress">0 / 9</span>
-        </div>
-        <div class="dock-dots" id="dockDots" aria-hidden="true"></div>
-      </div>
-      <div class="shop-track" id="shopTrack"></div>
-    </section>
   </div>
 
-  <!-- Flying Energy Orbs Overlay Layer -->
-  <div class="orb-layer" id="orbLayer" aria-hidden="true"></div>
+  <!-- Individual Bar Chord Picker Popover Modal -->
+  <div class="modal-backdrop hidden" id="chordModal" role="dialog" aria-modal="true" aria-labelledby="chordModalTitle">
+    <div class="modal-card chord-modal-card">
+      <div class="chord-modal-header">
+        <h2 id="chordModalTitle" class="modal-title">BAR 1 — Select Chord</h2>
+        <button id="chordModalClose" class="icon-ctrl-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="chord-picker-body" id="chordPickerBody"></div>
+    </div>
+  </div>
 
   <!-- Reset Save Confirmation Modal -->
   <div class="modal-backdrop hidden" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
     <div class="modal-card">
       <h2 id="resetModalTitle" class="modal-title">Reset Save?</h2>
-      <p class="modal-desc">All AETHER and unlocked modules will return to Step 0.</p>
+      <p class="modal-desc">All unlocked stages, loop chords, and settings will reset to Stage 0.</p>
       <div class="modal-actions">
         <button id="resetCancelBtn" class="modal-btn modal-btn-ghost" type="button">Cancel</button>
         <button id="resetConfirmBtn" class="modal-btn modal-btn-danger" type="button">Reset</button>
